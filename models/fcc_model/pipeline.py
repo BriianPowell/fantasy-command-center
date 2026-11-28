@@ -22,6 +22,7 @@ from .pipeline_stages import (
 )
 from .projections import build_point_projections_from_scores
 from .promote import promote_to_prod
+from .schemas import ExportMeta, IngestSource, StageResult
 from .scores import build_scores_from_historical
 from .weights import build_production_weights_artifact
 
@@ -139,18 +140,23 @@ def run_build(
         if code != 0:
             raise PipelineError("`fcc check` failed — fix CSVs before build.")
 
-    stages: list[dict[str, Any]] = []
-    ingest_source: dict[str, str] | None = None
+    stages: list[StageResult] = []
+    ingest_source: IngestSource | None = None
 
     if skip_import:
         try:
             ingest = load_json_artifact("ingest_manifest.json")
-            ingest_source = ingest.get("source")
+            raw_source = ingest.get("source")
+            ingest_source = (
+                IngestSource(root=raw_source["root"], origin=raw_source["origin"])
+                if raw_source
+                else None
+            )
         except FileNotFoundError as error:
             raise PipelineError(
                 "Missing ingest artifacts — run without --skip-import or run `fcc import` first."
             ) from error
-        stages.append({"name": "import", "paths": {}, "meta": {"skipped": True}})
+        stages.append(StageResult(name="import", meta={"skipped": True}))
     else:
         import_stage, ingest_source = stage_import(config, force=force_import)
         stages.append(import_stage)
@@ -162,7 +168,7 @@ def run_build(
     stages.append(stage_weights(config))
     stages.append(stage_projections(config))
 
-    export_meta: dict[str, Any] | None = None
+    export_meta: ExportMeta | None = None
     if promote:
         promote_stage, export_meta = stage_promote(
             config, refresh_sleeper=refresh_sleeper

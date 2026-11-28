@@ -259,22 +259,19 @@ def cmd_build(args: argparse.Namespace) -> int:
         return 1
 
     for stage in result["stages"]:
-        name = stage["name"]
-        meta = stage.get("meta") or {}
-        if meta.get("skipped"):
-            print(f"{name}: skipped")
+        if stage.skipped:
+            print(f"{stage.name}: skipped")
             continue
-        paths = stage.get("paths") or {}
-        summary = ", ".join(paths.keys()) if paths else "(none)"
-        extra = " ".join(f"{k}={v}" for k, v in meta.items() if k != "skipped")
-        print(f"{name}: {summary}" + (f" ({extra})" if extra else ""))
+        summary = ", ".join(stage.paths) if stage.paths else "(none)"
+        extra = " ".join(f"{k}={v}" for k, v in stage.meta.items())
+        print(f"{stage.name}: {summary}" + (f" ({extra})" if extra else ""))
 
     print(f"\nWrote {result['manifest_path']}")
-    if result.get("export"):
+    if result["export"]:
         ex = result["export"]
         print(
-            f"Promote: matched={ex['matched']} ambiguous={ex['ambiguous']} "
-            f"unmatched={ex['unmatched']}"
+            f"Promote: matched={ex.matched} ambiguous={ex.ambiguous} "
+            f"unmatched={ex.unmatched}"
         )
     return 0
 

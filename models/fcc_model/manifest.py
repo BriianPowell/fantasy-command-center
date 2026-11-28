@@ -3,28 +3,34 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any
 
 from .artifacts import PIPELINE_ARTIFACTS, artifact_status
 from .io import write_json_artifact
+from .schemas import (
+    ArtifactRecord,
+    ExportMeta,
+    IngestSource,
+    PipelineManifest,
+    StageResult,
+)
 
 EXPORT_SCHEMA_VERSION = 1
 
 
-def _artifact_records(extra: set[str] | None = None) -> list[dict[str, Any]]:
+def _artifact_records(extra: set[str] | None = None) -> list[ArtifactRecord]:
     names = list(PIPELINE_ARTIFACTS)
     if extra:
         names.extend(sorted(extra))
-    records: list[dict[str, Any]] = []
+    records: list[ArtifactRecord] = []
     for name in names:
         status = artifact_status(name)
         records.append(
-            {
-                "name": name,
-                "present": status.present,
-                "mtimeUtc": status.mtime_utc,
-                "sizeKb": status.size_kb,
-            }
+            ArtifactRecord(
+                name=name,
+                present=status.present,
+                mtime_utc=status.mtime_utc,
+                size_kb=status.size_kb,
+            )
         )
     return records
 
@@ -34,27 +40,26 @@ def build_pipeline_manifest(
     seasons: list[str],
     target_season: str,
     scoring: str,
-    stages: list[dict[str, Any]],
-    promote: dict[str, Any] | None = None,
-    ingest_source: dict[str, str] | None = None,
-) -> dict[str, Any]:
-    generated_at = datetime.now(timezone.utc).isoformat()
-    return {
-        "generatedAt": generated_at,
-        "exportSchemaVersion": EXPORT_SCHEMA_VERSION,
-        "seasons": seasons,
-        "targetSeason": target_season,
-        "scoring": scoring,
-        "ingestSource": ingest_source,
-        "stages": stages,
-        "artifacts": _artifact_records(
+    stages: list[StageResult],
+    promote: ExportMeta | None = None,
+    ingest_source: IngestSource | None = None,
+) -> PipelineManifest:
+    return PipelineManifest(
+        generated_at=datetime.now(timezone.utc).isoformat(),
+        export_schema_version=EXPORT_SCHEMA_VERSION,
+        seasons=seasons,
+        target_season=target_season,
+        scoring=scoring,
+        ingest_source=ingest_source,
+        stages=stages,
+        artifacts=_artifact_records(
             {"pipeline_manifest.json", "app_promote_match_report.json"}
             if promote
             else None
         ),
-        "export": promote,
-    }
+        export=promote,
+    )
 
 
-def write_pipeline_manifest(payload: dict[str, Any]) -> str:
-    return write_json_artifact("pipeline_manifest.json", payload)
+def write_pipeline_manifest(manifest: PipelineManifest) -> str:
+    return write_json_artifact("pipeline_manifest.json", manifest.to_json_dict())

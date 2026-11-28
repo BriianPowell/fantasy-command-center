@@ -19,6 +19,7 @@ from fcc_model.io import (
 from fcc_model.profiles import build_team_profile_artifacts
 from fcc_model.projections import build_point_projections_from_scores
 from fcc_model.promote import promote_to_prod
+from fcc_model.schemas import ExportMeta, IngestSource, StageResult
 from fcc_model.scores import build_scores_from_historical
 from fcc_model.weights import build_production_weights_artifact
 
@@ -27,11 +28,11 @@ class PipelineError(Exception):
     """Non-zero build; carries a user-facing message."""
 
 
-def _stage(name: str, paths: dict[str, str], **meta: Any) -> dict[str, Any]:
-    return {"name": name, "paths": paths, "meta": meta}
+def _stage(name: str, paths: dict[str, str], **meta: Any) -> StageResult:
+    return StageResult(name=name, paths=paths, meta=meta)
 
 
-def stage_import(config: SeasonModelConfig, *, force: bool) -> tuple[dict[str, Any], dict[str, str]]:
+def stage_import(config: SeasonModelConfig, *, force: bool) -> tuple[StageResult, IngestSource]:
     try:
         data = load_season_data(
             source_arg=config.fantasypros_source, seasons=config.seasons
@@ -55,7 +56,7 @@ def stage_import(config: SeasonModelConfig, *, force: bool) -> tuple[dict[str, A
         advancedCount=len(data["advanced"]),
         seasons=data["seasons"],
     )
-    source = {"root": data["root"], "origin": data["origin"]}
+    source = IngestSource(root=data["root"], origin=data["origin"])
     return stage, source
 
 
@@ -65,7 +66,7 @@ def stage_load_context(config: SeasonModelConfig) -> dict[str, Any]:
     )
 
 
-def stage_profiles(config: SeasonModelConfig, data: dict[str, Any]) -> dict[str, Any]:
+def stage_profiles(config: SeasonModelConfig, data: dict[str, Any]) -> StageResult:
     del config  # seasons already enforced via data
     if data["errorCount"] > 0:
         raise PipelineError(
@@ -93,7 +94,7 @@ def stage_profiles(config: SeasonModelConfig, data: dict[str, Any]) -> dict[str,
     )
 
 
-def stage_scores(config: SeasonModelConfig) -> dict[str, Any]:
+def stage_scores(config: SeasonModelConfig) -> StageResult:
     players_df, _ = load_historical_players()
     blob = build_scores_from_historical(
         players_df, config.seasons, scoring=config.scoring
@@ -102,7 +103,7 @@ def stage_scores(config: SeasonModelConfig) -> dict[str, Any]:
     return _stage("scores", {"player_production_scores.json": path}, scoredCount=blob["scoredCount"])
 
 
-def stage_correlations(config: SeasonModelConfig, data: dict[str, Any]) -> dict[str, Any]:
+def stage_correlations(config: SeasonModelConfig, data: dict[str, Any]) -> StageResult:
     del config
     scores_artifact = load_json_artifact("player_production_scores.json")
     missing = [s for s in data["seasons"] if s not in (scores_artifact.get("seasons") or [])]
@@ -131,7 +132,7 @@ def stage_correlations(config: SeasonModelConfig, data: dict[str, Any]) -> dict[
     return _stage("correlations", {"correlations.json": path})
 
 
-def stage_weights(config: SeasonModelConfig) -> dict[str, Any]:
+def stage_weights(config: SeasonModelConfig) -> StageResult:
     players_df, hist = load_historical_players()
     blob = build_production_weights_artifact(
         players_df, config.seasons, generated_at=hist.get("generatedAt")
@@ -140,7 +141,7 @@ def stage_weights(config: SeasonModelConfig) -> dict[str, Any]:
     return _stage("weights", {"production_weight_validation.json": path})
 
 
-def stage_projections(config: SeasonModelConfig) -> dict[str, Any]:
+def stage_projections(config: SeasonModelConfig) -> StageResult:
     scores_df, meta = load_production_scores()
     blob = build_point_projections_from_scores(
         scores_df, config.seasons, generated_at=meta.get("generatedAt")
@@ -151,7 +152,7 @@ def stage_projections(config: SeasonModelConfig) -> dict[str, Any]:
 
 def stage_promote(
     config: SeasonModelConfig, *, refresh_sleeper: bool
-) -> tuple[dict[str, Any], dict[str, Any]]:
+) -> tuple[StageResult, ExportMeta]:
     _, scores_blob = load_production_scores()
     projections = load_json_artifact("point_projections.json")
     result = promote_to_prod(
@@ -168,12 +169,12 @@ def stage_promote(
         unmatched=result["unmatched"],
         rankings=len(result["rankings"]),
     )
-    export_meta = {
-        "targetSeason": config.target_season,
-        "matched": result["matched"],
-        "ambiguous": result["ambiguous"],
-        "unmatched": result["unmatched"],
-        "sleeperOrigin": result["sleeper_origin"],
-        "generatedTsPaths": {k: str(v) for k, v in result["paths"].items()},
-    }
+    export_meta = ExportMeta(
+        target_season=config.target_season,
+        matched=result["matched"],
+        ambiguous=result["ambiguous"],
+        unmatched=result["unmatched"],
+        sleeper_origin=result["sleeper_origin"],
+        generated_ts_paths={k: str(v) for k, v in result["paths"].items()},
+    )
     return stage, export_meta
