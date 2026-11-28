@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -14,15 +15,23 @@ class LinearFit:
     r2: float
 
 
+def naive_sum(values) -> float:
+    """Left-to-right float add, like JS reduce. Python 3.12+ sum() is compensated and can differ in the last bit."""
+    total = 0.0
+    for value in values:
+        total += value
+    return total
+
+
 def mean(values: list[float]) -> float:
-    return sum(values) / len(values) if values else 0.0
+    return naive_sum(values) / len(values) if values else 0.0
 
 
 def mean_absolute_error(actual: list[float], predicted: list[float]) -> float:
     n = min(len(actual), len(predicted))
     if n == 0:
         return 0.0
-    return sum(abs(actual[i] - predicted[i]) for i in range(n)) / n
+    return naive_sum(abs(actual[i] - predicted[i]) for i in range(n)) / n
 
 
 def pearson(xs: list[float], ys: list[float]) -> float:
@@ -79,9 +88,21 @@ def quantile(values: list[float], q: float) -> float:
     return sorted_vals[lower] * (1 - weight) + sorted_vals[upper] * weight
 
 
+def fmt_num(value: float | int) -> str:
+    """JS-style number text: 617.0 -> 617, 22.69 -> 22.69."""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def js_round(value: float) -> int:
+    """JS Math.round: halves round toward +infinity (Python's round() is half-to-even)."""
+    return math.floor(value + 0.5)
+
+
 def round1(value: float, decimals: int = 1) -> float:
     factor = 10**decimals
-    return round(value * factor) / factor
+    return js_round(value * factor) / factor
 
 
 def inverted_percentile_scores(values: list[float]) -> list[float]:
@@ -90,7 +111,7 @@ def inverted_percentile_scores(values: list[float]) -> list[float]:
 
 def rnd(value: float, ndigits: int = 1) -> float:
     factor = 10**ndigits
-    return round(value * factor) / factor
+    return js_round(value * factor) / factor
 
 
 def percentile_scores(values: list[float]) -> list[float]:

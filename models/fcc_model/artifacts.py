@@ -22,7 +22,10 @@ PIPELINE_ARTIFACTS: tuple[str, ...] = (
     "point_projections.json",
 )
 
-OPTIONAL_ARTIFACTS: tuple[str, ...] = ("app_promote_match_report.json",)
+OPTIONAL_ARTIFACTS: tuple[str, ...] = (
+    "app_promote_match_report.json",
+    "pipeline_manifest.json",
+)
 
 
 @dataclass(frozen=True)

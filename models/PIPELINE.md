@@ -2,9 +2,9 @@
 
 This document describes the **target** shape of the offline pipeline: ingest vendor data, build model artifacts, and export a small, typed **frontend state** the React app imports at build time.
 
-**Today:** steps exist as separate `fcc` subcommands (`check`, `import`, `profiles`, … `promote`). `fcc pipeline` runs scores → weights → projections only.
+**Today:** `fcc build` / `npm run data:build` runs the full model chain and writes `pipeline_manifest.json`. `fcc promote` also writes `modelManifest.ts`. Optional flags: `--skip-import`, `--force-import`, `--precheck`, `--promote`.
 
-**Target:** one orchestrated **`fcc build`** (or `npm run data:build`) with four phases, a single **lineage manifest**, and hard boundaries between gitignored model JSON and committed generated TypeScript.
+**Legacy:** `fcc pipeline` still runs scores → weights → projections only (no import/profiles/correlations). Granular `fcc` subcommands remain for debugging.
 
 Implementation tracking: treat this file as the spec; close related GitHub issues when each section is implemented and tested.
 

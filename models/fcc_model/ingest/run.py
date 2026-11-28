@@ -99,6 +99,15 @@ def run_import(*, source_arg: str | None, seasons: list[str] | None, force: bool
         )
         return 1
 
+    paths = write_import_artifacts(data)
+    print(f"\nWrote {paths['historical_player_seasons.json']} ({len(data['players'])} records)")
+    print(f"Wrote {paths['ingest_manifest.json']}")
+    print(f"Wrote {paths['advanced_player_rows.json']} ({len(data['advanced'])} advanced rows)")
+    return 0
+
+
+def write_import_artifacts(data: dict) -> dict[str, str]:
+    """Persist ingest outputs (shared by CLI and `fcc build`)."""
     seasons_path = write_json_artifact(
         "historical_player_seasons.json",
         {
@@ -126,7 +135,8 @@ def run_import(*, source_arg: str | None, seasons: list[str] | None, force: bool
             "records": data["advanced"],
         },
     )
-    print(f"\nWrote {seasons_path} ({len(data['players'])} records)")
-    print(f"Wrote {manifest_path}")
-    print(f"Wrote {advanced_path} ({len(data['advanced'])} advanced rows)")
-    return 0
+    return {
+        "historical_player_seasons.json": seasons_path,
+        "ingest_manifest.json": manifest_path,
+        "advanced_player_rows.json": advanced_path,
+    }

@@ -7,7 +7,7 @@ from typing import Any
 import pandas as pd
 
 from .specs import ANCHOR_METRIC, POSITION_SPECS, VALIDATED_POSITIONS
-from .stats import linear_regression, mean, mean_absolute_error, round1
+from .stats import linear_regression, mean, mean_absolute_error, rnd, round1
 from .transitions import build_transitions
 
 MIN_OBSERVATIONS = 30
@@ -139,9 +139,9 @@ def _analyze_metric(
 
     return {
         "n": len(pairs),
-        "r": round(residual_fit.r, 3),
-        "r2": round(residual_fit.r2, 3),
-        "totalShare": round(max(total_share, 0), 3),
+        "r": rnd(residual_fit.r, 3),
+        "r2": rnd(residual_fit.r2, 3),
+        "totalShare": rnd(max(total_share, 0), 3),
         "validation": {
             "cvImprovement": cv_improvement,
             "folds": folds,
@@ -155,9 +155,9 @@ def _derive_weights(metrics: dict[str, dict[str, Any]]) -> dict[str, float]:
     weights = {ANCHOR_METRIC: 1.0}
     for name, result in metrics.items():
         share = result["totalShare"] if result["trusted"] else 0.0
-        weights[name] = round(share, 3)
+        weights[name] = rnd(share, 3)
         weights[ANCHOR_METRIC] -= share
-    weights[ANCHOR_METRIC] = round(max(weights[ANCHOR_METRIC], 0.0), 3)
+    weights[ANCHOR_METRIC] = rnd(max(weights[ANCHOR_METRIC], 0.0), 3)
     return weights
 
 

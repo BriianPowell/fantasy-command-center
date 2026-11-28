@@ -13,7 +13,8 @@ from fcc_model.ingest.pipeline_data import load_model_season_data
 from fcc_model.ingest.run import run_check, run_import
 from fcc_model.io import load_historical_players, load_production_scores, load_json_artifact, write_json_artifact
 from fcc_model.profiles import build_team_profile_artifacts
-from fcc_model.pipeline import run_full_pipeline, run_python_model
+from fcc_model.pipeline import run_build, run_full_pipeline, run_python_model
+from fcc_model.pipeline_stages import PipelineError
 from fcc_model.projections import build_point_projections_from_scores
 from fcc_model.promote import promote_to_prod
 from fcc_model.scores import build_scores_from_historical
@@ -241,6 +242,43 @@ def cmd_promote(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_build(args: argparse.Namespace) -> int:
+    config = _config_from_args(args)
+    try:
+        result = run_build(
+            config,
+            scoring=config.scoring,
+            skip_import=args.skip_import,
+            force_import=args.force_import,
+            precheck=args.precheck,
+            promote=args.promote,
+            refresh_sleeper=args.refresh_sleeper,
+        )
+    except PipelineError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    for stage in result["stages"]:
+        name = stage["name"]
+        meta = stage.get("meta") or {}
+        if meta.get("skipped"):
+            print(f"{name}: skipped")
+            continue
+        paths = stage.get("paths") or {}
+        summary = ", ".join(paths.keys()) if paths else "(none)"
+        extra = " ".join(f"{k}={v}" for k, v in meta.items() if k != "skipped")
+        print(f"{name}: {summary}" + (f" ({extra})" if extra else ""))
+
+    print(f"\nWrote {result['manifest_path']}")
+    if result.get("export"):
+        ex = result["export"]
+        print(
+            f"Promote: matched={ex['matched']} ambiguous={ex['ambiguous']} "
+            f"unmatched={ex['unmatched']}"
+        )
+    return 0
+
+
 def cmd_pipeline(args: argparse.Namespace) -> int:
     config = _config_from_args(args)
     result = run_full_pipeline(
@@ -323,6 +361,31 @@ def build_parser() -> argparse.ArgumentParser:
     p_pipe.add_argument("--promote", action="store_true")
     p_pipe.add_argument("--refresh-sleeper", action="store_true")
     p_pipe.set_defaults(func=cmd_pipeline)
+
+    p_build = sub.add_parser(
+        "build",
+        help="import → profiles → scores → correlations → weights → projections → [promote]",
+    )
+    add_common(p_build)
+    p_build.add_argument("--scoring", default="standard", choices=["standard", "half_ppr", "ppr"])
+    p_build.add_argument("--promote", action="store_true", help="Write src/data/generated/*.ts")
+    p_build.add_argument("--refresh-sleeper", action="store_true")
+    p_build.add_argument(
+        "--skip-import",
+        action="store_true",
+        help="Use existing ingest JSON under data/model/",
+    )
+    p_build.add_argument(
+        "--force-import",
+        action="store_true",
+        help="Import despite validation errors",
+    )
+    p_build.add_argument(
+        "--precheck",
+        action="store_true",
+        help="Run fcc check before import",
+    )
+    p_build.set_defaults(func=cmd_build)
 
     return parser
 

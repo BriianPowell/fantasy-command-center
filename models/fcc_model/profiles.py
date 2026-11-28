@@ -6,6 +6,8 @@ from collections import defaultdict
 from typing import Any
 
 from .stats import (
+    fmt_num,
+    naive_sum,
     inverted_percentile_scores,
     mean,
     percentile_scores,
@@ -42,8 +44,8 @@ def _group_by(records: list[dict[str, Any]], key: str) -> dict[str, list[dict[st
     return dict(groups)
 
 
-def _sum(values: list[float]) -> float:
-    return sum(values)
+def _sum(values) -> float:
+    return naive_sum(values)
 
 
 def _pass_protection_inputs(qb_rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -96,8 +98,8 @@ def _blend_available(components: dict[str, float | None], weights: dict[str, flo
     available = [(k, w) for k, w in weights.items() if components.get(k) is not None]
     if not available:
         return None
-    total_weight = sum(w for _, w in available)
-    return sum(
+    total_weight = naive_sum(w for _, w in available)
+    return naive_sum(
         components[k] * (w / total_weight) for k, w in available  # type: ignore[arg-type]
     )
 
@@ -151,16 +153,16 @@ def build_offensive_line_profiles(
     profiles: list[dict[str, Any]] = []
     for i, row in enumerate(rows):
         notes = [
-            f"pass protection from {row['pressureRate']}% pressure rate on {row['dropbacks']} dropbacks",
-            f"run blocking from {row['yardsBeforeContactPerAttempt']} yards before contact per attempt",
+            f"pass protection from {fmt_num(row['pressureRate'])}% pressure rate on {fmt_num(row['dropbacks'])} dropbacks",
+            f"run blocking from {fmt_num(row['yardsBeforeContactPerAttempt'])} yards before contact per attempt",
         ]
         if not pass_eligible[i]:
             notes.append(
-                f"pass protection excluded from ranking: thin sample ({row['dropbacks']} dropbacks)"
+                f"pass protection excluded from ranking: thin sample ({fmt_num(row['dropbacks'])} dropbacks)"
             )
         if not run_eligible[i]:
             notes.append(
-                f"run blocking excluded from ranking: thin sample ({row['rushAttempts']} attempts)"
+                f"run blocking excluded from ranking: thin sample ({fmt_num(row['rushAttempts'])} attempts)"
             )
         profiles.append(
             {
@@ -228,7 +230,7 @@ def build_defensive_line_profiles(
             "tier": _tier_for(ranks[i]),
             "inputs": row,
             "notes": [
-                f"pass rush from {row['sacks']} sacks, takeaways from {row['takeaways']} interceptions + fumble recoveries",
+                f"pass rush from {fmt_num(row['sacks'])} sacks, takeaways from {fmt_num(row['takeaways'])} interceptions + fumble recoveries",
                 "no run-defense score: the FantasyPros DST export carries no yards-allowed columns",
             ],
             "source": {

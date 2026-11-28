@@ -9,7 +9,7 @@ import pandas as pd
 
 from .scoring import SCORING_LABELS, apply_scoring_rules, rules_for_scoring_type
 from .specs import POSITION_SPECS
-from .stats import percentile_scores, ranks_descending, round1
+from .stats import naive_sum, percentile_scores, ranks_descending, round1
 
 
 def _metric_value(spec_entry: dict[str, Any], row: dict[str, Any]) -> float:
@@ -28,7 +28,7 @@ def score_cohort(records: list[dict[str, Any]], spec: dict[str, Any]) -> list[di
         )
 
     totals = [
-        sum(by_metric[name][i] * metric["weight"] for name, metric in entries)
+        naive_sum(by_metric[name][i] * metric["weight"] for name, metric in entries)
         for i in range(len(qualified))
     ]
     ranks = ranks_descending(totals)

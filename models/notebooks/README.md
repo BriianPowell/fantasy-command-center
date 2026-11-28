@@ -14,21 +14,18 @@ uv sync --group dev
 ## Yearly flow
 
 ```sh
-# 1. CSVs
+# Optional: validate CSVs before a full rebuild
 npm run data:check -- --seasons 2021,2022,2023,2024,2025
-npm run data:import -- --seasons 2021,2022,2023,2024,2025
 
-# 2. Profiles + model
-npm run data:profiles -- --seasons 2021,2022,2023,2024,2025
-npm run data:scores -- --seasons 2021,2022,2023,2024,2025
-npm run data:correlations -- --seasons 2021,2022,2023,2024,2025
-npm run data:pipeline -- --seasons 2021,2022,2023,2024,2025 --season 2025
-# pipeline = scores → weights → projections (run correlations after scores)
-# Optional: data:promote -- --season 2025 --refresh-sleeper
+# One shot: ingest → model artifacts → optional TS export (+ pipeline_manifest.json)
+npm run data:build -- --seasons 2021,2022,2023,2024,2025 --season 2025 --promote --precheck
+# Reuse prior import: add --skip-import
 
 # 3. App
 npm run lint && npm run test && npm run build
 ```
+
+Stepwise commands (`data:import`, `data:profiles`, …) remain for debugging.
 
 CLI equivalent: `uv run fcc <command> …`
 
@@ -45,7 +42,8 @@ CLI equivalent: `uv run fcc <command> …`
 | `data:weights`      | `weights`      | `production_weight_validation.json`                                     |
 | `data:projections`  | `projections`  | `point_projections.json`                                                |
 | `data:promote`      | `promote`      | `src/data/generated/*.ts`                                               |
-| `data:pipeline`     | `pipeline`     | scores + weights + projections (`--promote` optional)                   |
+| `data:build`        | `build`        | full chain + `pipeline_manifest.json` (`--promote` optional)            |
+| `data:pipeline`     | `pipeline`     | scores + weights + projections only (`--promote` optional)              |
 
 ## Notebooks
 

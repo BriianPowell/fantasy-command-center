@@ -25,7 +25,8 @@
     "data:weights": "uv run fcc weights",
     "data:projections": "uv run fcc projections",
     "data:promote": "uv run fcc promote",
-    "data:pipeline": "uv run fcc pipeline"
+    "data:pipeline": "uv run fcc pipeline",
+    "data:build": "uv run fcc build"
   },
   "dependencies": {
     "react": "^19.2.8",

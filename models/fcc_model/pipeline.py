@@ -7,7 +7,19 @@ from typing import Any
 import pandas as pd
 
 from .config import SeasonModelConfig
-from .io import load_historical_players, load_production_scores, write_json_artifact
+from .io import load_json_artifact, load_historical_players, load_production_scores, write_json_artifact
+from .manifest import build_pipeline_manifest, write_pipeline_manifest
+from .pipeline_stages import (
+    PipelineError,
+    stage_correlations,
+    stage_import,
+    stage_load_context,
+    stage_profiles,
+    stage_projections,
+    stage_promote,
+    stage_scores,
+    stage_weights,
+)
 from .projections import build_point_projections_from_scores
 from .promote import promote_to_prod
 from .scores import build_scores_from_historical
@@ -107,3 +119,69 @@ def run_python_model(
         )
 
     return out
+
+
+def run_build(
+    config: SeasonModelConfig,
+    *,
+    scoring: str = "standard",
+    skip_import: bool = False,
+    force_import: bool = False,
+    precheck: bool = False,
+    promote: bool = False,
+    refresh_sleeper: bool = False,
+) -> dict[str, Any]:
+    """Full chain: import → profiles → scores → correlations → weights → projections → [promote]."""
+    if precheck:
+        from .ingest.run import run_check
+
+        code = run_check(source_arg=config.fantasypros_source, seasons=config.seasons)
+        if code != 0:
+            raise PipelineError("`fcc check` failed — fix CSVs before build.")
+
+    stages: list[dict[str, Any]] = []
+    ingest_source: dict[str, str] | None = None
+
+    if skip_import:
+        try:
+            ingest = load_json_artifact("ingest_manifest.json")
+            ingest_source = ingest.get("source")
+        except FileNotFoundError as error:
+            raise PipelineError(
+                "Missing ingest artifacts — run without --skip-import or run `fcc import` first."
+            ) from error
+        stages.append({"name": "import", "paths": {}, "meta": {"skipped": True}})
+    else:
+        import_stage, ingest_source = stage_import(config, force=force_import)
+        stages.append(import_stage)
+
+    data = stage_load_context(config)
+    stages.append(stage_profiles(config, data))
+    stages.append(stage_scores(config))
+    stages.append(stage_correlations(config, data))
+    stages.append(stage_weights(config))
+    stages.append(stage_projections(config))
+
+    export_meta: dict[str, Any] | None = None
+    if promote:
+        promote_stage, export_meta = stage_promote(
+            config, refresh_sleeper=refresh_sleeper
+        )
+        stages.append(promote_stage)
+
+    manifest = build_pipeline_manifest(
+        seasons=config.seasons,
+        target_season=config.target_season,
+        scoring=scoring,
+        stages=stages,
+        promote=export_meta,
+        ingest_source=ingest_source,
+    )
+    manifest_path = write_pipeline_manifest(manifest)
+
+    return {
+        "stages": stages,
+        "manifest_path": manifest_path,
+        "manifest": manifest,
+        "export": export_meta,
+    }
