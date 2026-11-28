@@ -61,4 +61,5 @@ def test_production_gates_without_match_report_skips_promote_checks():
 
 def test_gates_summary_renders():
     text = gates_summary([GateResult("demo", True, "ok")])
-    assert "[PASS]" in text and "demo" in text
+    assert "[PASS]" in text
+    assert "demo" in text

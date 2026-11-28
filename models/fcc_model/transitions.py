@@ -18,7 +18,7 @@ def collect_score_transition_pairs(
 ) -> pd.DataFrame:
     """Join qualified season N to same playerName at season N+1."""
     rows: list[dict] = []
-    qualified = scores[scores["qualified"] == True]  # noqa: E712
+    qualified = scores[scores["qualified"].astype(bool)]
 
     for transition in build_transitions(seasons):
         from_season, to_season = transition.split("->")

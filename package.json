@@ -67,7 +67,7 @@
     "*.{css,json,md}": [
       "prettier --write"
     ],
-    "models/**/*.py": [
+    "models/**/*.{py,ipynb}": [
       "uv run ruff check --fix",
       "uv run ruff format"
     ]

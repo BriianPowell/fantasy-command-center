@@ -1,4 +1,4 @@
-"""Production scores 0–100."""
+"""Production scores 0-100."""
 
 from __future__ import annotations
 

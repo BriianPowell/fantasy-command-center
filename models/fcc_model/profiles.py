@@ -103,10 +103,7 @@ def _blend_available(
     if not available:
         return None
     total_weight = naive_sum(w for _, w in available)
-    return naive_sum(
-        components[k] * (w / total_weight)
-        for k, w in available  # type: ignore[arg-type]
-    )
+    return naive_sum(components[k] * (w / total_weight) for k, w in available)
 
 
 def build_offensive_line_profiles(
@@ -159,17 +156,21 @@ def build_offensive_line_profiles(
 
     ranks: list[int | None] = [None] * len(rows)
     rankable = [i for i, score in enumerate(normalized) if score is not None]
-    rankable_ranks = ranks_descending([normalized[i] for i in rankable])  # type: ignore[arg-type]
+    rankable_ranks = ranks_descending([normalized[i] for i in rankable])
     for position, i in enumerate(rankable):
         ranks[i] = rankable_ranks[position]
 
     profiles: list[dict[str, Any]] = []
     for i, row in enumerate(rows):
         notes = [
-            f"pass protection from {fmt_num(row['pressureRate'])}% pressure rate "
-            f"on {fmt_num(row['dropbacks'])} dropbacks",
-            f"run blocking from {fmt_num(row['yardsBeforeContactPerAttempt'])} "
-            "yards before contact per attempt",
+            (
+                f"pass protection from {fmt_num(row['pressureRate'])}% pressure rate "
+                f"on {fmt_num(row['dropbacks'])} dropbacks"
+            ),
+            (
+                f"run blocking from {fmt_num(row['yardsBeforeContactPerAttempt'])} "
+                "yards before contact per attempt"
+            ),
         ]
         if not pass_eligible[i]:
             notes.append(
@@ -251,11 +252,15 @@ def build_defensive_line_profiles(
             "tier": _tier_for(ranks[i]),
             "inputs": row,
             "notes": [
-                f"pass rush from {fmt_num(row['sacks'])} sacks, "
-                f"takeaways from {fmt_num(row['takeaways'])} interceptions "
-                "+ fumble recoveries",
-                "no run-defense score: the FantasyPros DST export carries no "
-                "yards-allowed columns",
+                (
+                    f"pass rush from {fmt_num(row['sacks'])} sacks, "
+                    f"takeaways from {fmt_num(row['takeaways'])} interceptions "
+                    "+ fumble recoveries"
+                ),
+                (
+                    "no run-defense score: the FantasyPros DST export carries no "
+                    "yards-allowed columns"
+                ),
             ],
             "source": {
                 "source": "fantasypros",

@@ -125,7 +125,7 @@ def _project_latest_season(
     candidates = scores[
         (scores["season"] == latest)
         & (scores["position"] == position)
-        & (scores["qualified"] == True)  # noqa: E712
+        & (scores["qualified"].astype(bool))
     ]
 
     projections: list[dict[str, Any]] = []

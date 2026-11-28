@@ -85,12 +85,9 @@ def resolve_sleeper_players(*, refresh: bool = False) -> dict[str, Any]:
     return {"players": players, "origin": "network", "cached_at": cached_at}
 
 
-def match_sleeper_player(
-    player_name: str,
-    position: str,
-    team: str | None,
-    index: dict[str, list[dict[str, Any]]],
-) -> dict[str, Any]:
+def _name_pool(
+    player_name: str, index: dict[str, list[dict[str, Any]]]
+) -> list[dict[str, Any]]:
     pool: list[dict[str, Any]] = []
     seen: set[str] = set()
     for key in vendor_name_lookup_keys(player_name):
@@ -100,14 +97,28 @@ def match_sleeper_player(
                 continue
             seen.add(pid)
             pool.append(player)
+    return pool
 
+
+def _position_candidates(
+    pool: list[dict[str, Any]], position: str
+) -> list[dict[str, Any]]:
     accepted = set(sleeper_positions_for(position))
     candidates = []
     for player in pool:
         positions = [player.get("position"), *(player.get("fantasy_positions") or [])]
-        positions = [p for p in positions if p]
-        if any(code in accepted for code in positions):
+        if any(code in accepted for code in positions if code):
             candidates.append(player)
+    return candidates
+
+
+def match_sleeper_player(
+    player_name: str,
+    position: str,
+    team: str | None,
+    index: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any]:
+    candidates = _position_candidates(_name_pool(player_name, index), position)
 
     if not candidates:
         return {"status": "unmatched", "player_id": None, "candidates": []}

@@ -21,7 +21,8 @@ def test_build_pipeline_manifest_shape():
     manifest = _manifest()
     assert manifest.target_season == "2025"
     assert manifest.export_schema_version == EXPORT_SCHEMA_VERSION
-    assert manifest.export is not None and manifest.export.matched == 10
+    assert manifest.export is not None
+    assert manifest.export.matched == 10
     assert any(a.name == "historical_player_seasons.json" for a in manifest.artifacts)
 
 

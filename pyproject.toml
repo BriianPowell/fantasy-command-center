@@ -31,11 +31,13 @@ dev = ["jupyter>=1.1.1", "pytest>=8.0.0", "ruff>=0.6.0"]
 [tool.ruff]
 line-length = 88
 target-version = "py311"
-extend-exclude = ["*.ipynb", "graphify-out", "node_modules"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
-ignore = []
+select = [
+  "E", "F", "I", "B", "UP",
+  "SIM", "C4", "N", "PD", "NPY", "RET", "PTH", "DTZ", "PIE", "ERA", "FURB",
+  "RUF", "PERF", "ISC", "PT", "A", "C90",
+]
 
 [tool.ruff.lint.isort]
 known-first-party = ["fcc_model"]

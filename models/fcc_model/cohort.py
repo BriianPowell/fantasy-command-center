@@ -13,8 +13,9 @@ from .stats import round1
 def build_projection_lookup(projections_artifact: dict[str, Any]) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
     for position, block in (projections_artifact.get("positions") or {}).items():
-        for row in block.get("projections") or []:
-            rows.append({"position": position, **row})
+        rows.extend(
+            {"position": position, **row} for row in block.get("projections") or []
+        )
     return pd.DataFrame(rows)
 
 
@@ -31,7 +32,7 @@ def build_model_cohort(
     Carries scores, projections, and global/position rank.
     """
     cohort = scores[
-        (scores["season"] == season) & (scores["qualified"] == True)  # noqa: E712
+        (scores["season"] == season) & (scores["qualified"].astype(bool))
     ].copy()
     proj_lookup = build_projection_lookup(projections_artifact)
 

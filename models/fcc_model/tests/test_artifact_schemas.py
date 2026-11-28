@@ -40,11 +40,12 @@ def _scores(**row_overrides):
 
 def test_valid_scores_artifact_passes():
     model = validate_artifact("player_production_scores.json", _scores())
-    assert model is not None and len(model.qualified_scores()) == 1
+    assert model is not None
+    assert len(model.qualified_scores()) == 1
 
 
 def test_wrong_type_is_reported_with_field_path():
-    with pytest.raises(ArtifactValidationError, match="positionRank|position_rank"):
+    with pytest.raises(ArtifactValidationError, match=r"positionRank|position_rank"):
         validate_artifact(
             "player_production_scores.json", _scores(positionRank="first")
         )
