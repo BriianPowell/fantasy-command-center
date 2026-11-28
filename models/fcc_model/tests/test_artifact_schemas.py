@@ -57,7 +57,7 @@ def test_unknown_key_is_rejected():
 
 
 def test_unregistered_artifact_is_not_validated():
-    assert validate_artifact("app_promote_match_report.json", {"anything": 1}) is None
+    assert validate_artifact("notes.json", {"anything": 1}) is None
 
 
 def _historical_payload(**record_overrides):

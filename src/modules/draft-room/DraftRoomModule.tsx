@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react'
 import { BestAvailableStrip } from './BestAvailableStrip'
-import { formatDraftStatus } from './formatting'
+import { formatDraftStatus, formatModelVersion } from './formatting'
 import { PickList } from './PickList'
 import { PositionColumn } from './PositionColumn'
 import {
@@ -11,6 +11,7 @@ import './draftRoom.css'
 import { StatusChip } from './StatusChip'
 import { dashboardModuleLabels } from '../../components/dashboard/dashboardTypes'
 import { ModuleTrimToggle } from '../../components/dashboard/ModuleTrimToggle'
+import { defaultModelManifest } from '../../data/defaultInputs'
 import {
   formatDraftBoardMode,
   formatLeagueDraftMode,
@@ -115,6 +116,10 @@ export function DraftRoomModule({
               <StatusChip
                 label="Board pool"
                 value={availablePlayerCount.toLocaleString()}
+              />
+              <StatusChip
+                label="Model"
+                value={formatModelVersion(defaultModelManifest)}
               />
             </div>
             <p className="draft-room-subtitle">

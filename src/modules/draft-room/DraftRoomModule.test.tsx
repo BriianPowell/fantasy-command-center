@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { DraftRoomModule } from './DraftRoomModule'
+import { formatModelVersion } from './formatting'
+import { defaultModelManifest } from '../../data/defaultInputs'
 import type {
   DraftRecommendation,
   NormalizedLeagueData,
@@ -127,6 +129,10 @@ describe('DraftRoomModule', () => {
     expect(screen.getByText('Redraft')).toBeInTheDocument()
     expect(screen.getByText('Full pool')).toBeInTheDocument()
     expect(screen.getByText('Board pool')).toBeInTheDocument()
+    expect(screen.getByText('Model')).toBeInTheDocument()
+    expect(
+      screen.getByText(formatModelVersion(defaultModelManifest))
+    ).toBeInTheDocument()
     expect(screen.getByText('Sync')).toBeInTheDocument()
     expect(screen.getByText(/Updated/)).toBeInTheDocument()
     expect(screen.getByText('Best Available')).toBeInTheDocument()

@@ -9,6 +9,7 @@ from typing import Any
 
 from .names import name_match_keys, vendor_name_lookup_keys
 from .paths import DATA_RAW, REPO_ROOT
+from .sleeper_schemas import validate_sleeper_cache
 
 SLEEPER_PLAYERS_URL = "https://api.sleeper.app/v1/players/nfl"
 CACHE_PATH = DATA_RAW / "sleeper" / "players-nfl.json"
@@ -53,7 +54,9 @@ def index_sleeper_players(
 def load_cached_sleeper_players() -> dict[str, Any] | None:
     if not CACHE_PATH.is_file():
         return None
-    return json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+    payload = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+    validate_sleeper_cache(payload)
+    return payload
 
 
 def fetch_sleeper_players() -> dict[str, Any]:
@@ -77,11 +80,10 @@ def resolve_sleeper_players(*, refresh: bool = False) -> dict[str, Any]:
 
     players = fetch_sleeper_players()
     cached_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    payload = {"cachedAt": cached_at, "players": players}
+    validate_sleeper_cache(payload)
     CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    CACHE_PATH.write_text(
-        f"{json.dumps({'cachedAt': cached_at, 'players': players}, indent=2)}\n",
-        encoding="utf-8",
-    )
+    CACHE_PATH.write_text(f"{json.dumps(payload, indent=2)}\n", encoding="utf-8")
     return {"players": players, "origin": "network", "cached_at": cached_at}
 
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 from .row_schemas import AdvancedPlayerRow, HistoricalPlayerSeason, SourceStamp
@@ -273,6 +273,46 @@ class CorrelationsArtifact(_Strict):
     weights: dict[str, dict[str, float]]
 
 
+# --- promote match report ---------------------------------------------------
+
+
+class MatchEntry(_Strict):
+    player_name: str
+    position: str
+    team: str | None = None
+    status: Literal["matched", "ambiguous", "unmatched"]
+    player_id: str | None = None
+    candidates: list[str]
+
+    @model_validator(mode="after")
+    def _player_id_follows_status(self) -> MatchEntry:
+        if self.status == "unmatched" and self.player_id:
+            raise ValueError(f"{self.player_name}: unmatched entry has playerId")
+        if self.status != "unmatched" and not self.player_id:
+            raise ValueError(f"{self.player_name}: {self.status} entry lacks playerId")
+        return self
+
+
+class PromoteMatchReportArtifact(_Strict):
+    generated_at: str | None = None
+    season: str
+    sleeper_origin: Literal["cache", "network"]
+    matched: int = Field(ge=0)
+    ambiguous: int = Field(ge=0)
+    unmatched: int = Field(ge=0)
+    entries: list[MatchEntry]
+
+    @model_validator(mode="after")
+    def _counts_match_entries(self) -> PromoteMatchReportArtifact:
+        for status in ("matched", "ambiguous", "unmatched"):
+            actual = sum(1 for e in self.entries if e.status == status)
+            if getattr(self, status) != actual:
+                raise ValueError(
+                    f"{status} count {getattr(self, status)} != {actual} entries"
+                )
+        return self
+
+
 # --- registry ---------------------------------------------------------------
 
 ARTIFACT_MODELS: dict[str, type[BaseModel]] = {
@@ -285,6 +325,7 @@ ARTIFACT_MODELS: dict[str, type[BaseModel]] = {
     "team_oline_profiles.json": OlineProfilesArtifact,
     "team_dline_profiles.json": DlineProfilesArtifact,
     "correlations.json": CorrelationsArtifact,
+    "app_promote_match_report.json": PromoteMatchReportArtifact,
 }
 
 
