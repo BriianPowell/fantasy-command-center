@@ -15,3 +15,9 @@ vite.config.js
 !/data/raw/README.md
 /data/model/*
 !/data/model/README.md
+
+# Python model + notebooks (repo-root .venv)
+.venv/
+.venv-notebooks/
+**/__pycache__/
+**/.ipynb_checkpoints/

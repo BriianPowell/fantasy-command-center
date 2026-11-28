@@ -1,0 +1,33 @@
+name: Model (Python)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "models/fcc_model/**"
+      - "models/fcc_model/tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/model-python.yml"
+  pull_request:
+    paths:
+      - "models/fcc_model/**"
+      - "models/fcc_model/tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/model-python.yml"
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Sync model package
+        run: uv sync --group dev
+
+      - name: Unit tests
+        run: uv run pytest models/fcc_model/tests/ -q --ignore=models/fcc_model/tests/test_scores_parity.py

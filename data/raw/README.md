@@ -18,7 +18,7 @@ What does land here:
   `npm run data:promote` for name→Sleeper ID matching.
 - `fantasypros/<season>/players.json`, `player-points-<position>.json`,
   `consensus-rankings-<position>.json` — optional live-API snapshots from
-  `models/player-ranking/fetch-fantasypros.mjs`. Note `player-points` and
+  `npm run data:fetch` (`fcc fetch`). Note `player-points` and
   `players` are capped to 10 records on the free tier, so they're a
   secondary/spot-check source, not the primary one. `consensus-rankings` is
   uncapped and useful for current-season ECR/ADP context.

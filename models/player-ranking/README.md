@@ -1,8 +1,12 @@
 # Player Ranking Model
 
-Offline workspace for building fantasy player ranking artifacts. Nothing here
-runs in the web app; the scripts write gitignored JSON to `data/model/`, and
-only hand-promoted exports under `src/data/generated/` cross into the site.
+Offline workspace for building fantasy player ranking artifacts. **All pipeline steps**
+run through Python `fcc` (`npm run data:*` → `uv run fcc …`) — see
+[`../README.md`](../README.md) and [`../notebooks/README.md`](../notebooks/README.md).
+
+`data:correlations` reads `player_production_scores.json` from `data:scores`.
+After `data:import`, `advanced_player_rows.json` caches advanced report rows so
+profiles/correlations can reload without re-reading every CSV.
 
 ## Where the data comes from
 
@@ -38,11 +42,11 @@ folder, and run:
 
 ```
 npm run data:check          # validate before importing anything
-npm run data:import         # historical_player_seasons.json + ingest_manifest.json
+npm run data:import         # historical_player_seasons.json + advanced_player_rows.json + manifest
 npm run data:profiles       # team_oline_profiles.json + team_dline_profiles.json
-npm run data:scores         # player_production_scores.json
-npm run data:correlations   # correlations.json, including the derived weights
-npm run data:weights        # production_weight_validation.json (re-validate before hand-updating POSITION_SPECS)
+npm run data:scores         # player_production_scores.json (Python fcc)
+npm run data:correlations   # correlations.json (requires scores artifact)
+npm run data:weights        # production_weight_validation.json (re-validate before editing models/fcc_model/specs.py)
 npm run data:projections    # point_projections.json (calibrated FPTS/G projection + floor/ceiling)
 npm run data:promote        # src/data/generated/modelRankings.ts + modelProjections.ts (Sleeper match)
 ```
@@ -62,7 +66,7 @@ materialized rather than an online-only Nextcloud placeholder, matches its
 recorded column header exactly, and carries a plausible row count. Because
 every stat is read by column position, a single inserted column upstream would
 otherwise corrupt the whole import silently. The header fingerprints live in
-`../ingest/fantasypros/schema.mjs`; when FantasyPros does change a layout,
+`models/fcc_model/ingest/schema_reports.json`; when FantasyPros does change a layout,
 `data:check` names the offending column and you add a new `version` entry
 beside the existing one rather than editing it.
 
@@ -72,6 +76,7 @@ beside the existing one rather than editing it.
 | ----------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `historical_player_seasons.json`    | `data:import`       | `HistoricalPlayerSeason[]` for every player-season                                                                                |
 | `ingest_manifest.json`              | `data:import`       | Per-file validation status for the run                                                                                            |
+| `advanced_player_rows.json`         | `data:import`       | Parsed advanced QB/RB/WR/TE rows for profiles/correlations                                                                        |
 | `team_oline_profiles.json`          | `data:profiles`     | Pass-protection and run-blocking scores, ranks, tiers                                                                             |
 | `team_dline_profiles.json`          | `data:profiles`     | Pass-rush and takeaway scores, ranks, tiers                                                                                       |
 | `player_production_scores.json`     | `data:scores`       | 0–100 production score per player-season                                                                                          |
@@ -81,7 +86,7 @@ beside the existing one rather than editing it.
 | `app_promote_match_report.json`     | `data:promote`      | Sleeper ID match status for the promoted cohort                                                                                   |
 
 `data:promote` joins vendor names to Sleeper with generational suffix stripping,
-a small alias table in `player-name-aliases.mjs` (nicknames / stage names), and
+a small alias table in `fcc_model/names.py` (nicknames / stage names), and
 a unique name+position match even when the vendor team column lags a trade.
 
 ## How the scores are built
@@ -95,7 +100,7 @@ from raw stats — a from-scratch recompute does not reliably reproduce
 FantasyPros' own FPTS (it matches some player-seasons exactly and misses
 others by a few points, likely from an unmodeled per-game bonus mechanic), so
 `--scoring standard` stays an exact pass-through of the trusted ingested
-value instead of silently drifting from it. See `../lib/scoring.mjs` for the
+value instead of silently drifting from it. See `fcc_model/scoring.py` for the
 full explanation and a concrete example of the mismatch.
 
 **Production score.** Each player-season is ranked against its own position
@@ -113,7 +118,7 @@ already captures 97–99.5% of a position's next-season predictive power, and
 no category metric adds more than a couple percentage points beyond it.
 Target share is the standout exception for WR/TE, consistent with usage
 being "stickier" than results in standard fantasy-analytics practice. See
-`build-production-weights.mjs`'s doc comment for the full method, including
+`models/fcc_model/weights.py` for the full method, including
 why it tests each metric's _incremental_ value (does it explain what FPTS/G
 gets wrong) rather than a 1-vs-1 contest against FPTS/G, which would
 understate metrics that are simply correlated with FPTS/G itself.
@@ -167,7 +172,7 @@ for current-season expert consensus and ADP context:
 
 1. Request a free key at <https://secure.fantasypros.com/api-keys/request/>
 2. Copy `.env.example` (repo root) to `.env` and set `FANTASYPROS_API_KEY`.
-3. Run `node models/player-ranking/fetch-fantasypros.mjs --season 2025`, which
+3. Run `npm run data:fetch -- --season 2025` (`uv run fcc fetch`), which
    writes gitignored snapshots under `data/raw/fantasypros/<season>/`.
 
 ## On PFF

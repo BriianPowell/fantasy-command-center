@@ -8,22 +8,19 @@ import tseslint from 'typescript-eslint'
 
 export default [
   {
-    ignores: ['dist', 'node_modules', 'coverage', 'eslint.config.js'],
+    ignores: [
+      'dist',
+      'node_modules',
+      'coverage',
+      'eslint.config.js',
+      '.venv-notebooks',
+      'models/.venv',
+      '**/.venv/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
-  {
-    files: ['models/**/*.mjs'],
-    languageOptions: {
-      ecmaVersion: 'latest',
-      globals: globals.node,
-      sourceType: 'module',
-    },
-    rules: {
-      'no-console': 'off',
-    },
-  },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {

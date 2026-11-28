@@ -1,0 +1,261 @@
+"""Promote model artifacts to src/data/generated/*.ts."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from .paths import GENERATED_TS, REPO_ROOT
+
+from .io import write_json_artifact
+from .sleeper import index_sleeper_players, match_sleeper_player, resolve_sleeper_players
+from .stats import round1
+
+PROJECTION_POSITIONS = frozenset({"QB", "RB", "WR", "TE"})
+GENERATOR_NOTE = "models/fcc_model/promote.py"
+
+
+def tier_for_position_rank(position_rank: int | None) -> int | None:
+    if not position_rank or position_rank < 1:
+        return None
+    return (position_rank - 1) // 12 + 1
+
+
+def projection_by_name(projections_artifact: dict[str, Any], position: str) -> dict[str, Any]:
+    rows = projections_artifact.get("positions", {}).get(position, {}).get("projections", [])
+    return {row["playerName"]: row for row in rows}
+
+
+def is_better_ranking_row(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    if a["sort_points"] != b["sort_points"]:
+        return a["sort_points"] > b["sort_points"]
+    if (a.get("production_score") or 0) != (b.get("production_score") or 0):
+        return (a.get("production_score") or 0) > (b.get("production_score") or 0)
+    return (a.get("position_rank") or 999) < (b.get("position_rank") or 999)
+
+
+def dedupe_ranking_rows_by_player_id(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    best: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        player_id = row["player_id"]
+        existing = best.get(player_id)
+        if not existing or is_better_ranking_row(row, existing):
+            best[player_id] = row
+    return list(best.values())
+
+
+def dedupe_projection_rows_by_player_id(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    best: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        player_id = row["playerId"]
+        existing = best.get(player_id)
+        if not existing or row["projectedPoints"] > existing["projectedPoints"]:
+            best[player_id] = row
+    return list(best.values())
+
+
+def build_app_artifacts(
+    scores_artifact: dict[str, Any],
+    projections_artifact: dict[str, Any],
+    season: str,
+    sleeper_index: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any]:
+    cohort = [
+        s
+        for s in scores_artifact.get("scores", [])
+        if s.get("season") == season and s.get("qualified")
+    ]
+
+    match_report: list[dict[str, Any]] = []
+    ranking_rows: list[dict[str, Any]] = []
+    projection_rows: list[dict[str, Any]] = []
+
+    for player in cohort:
+        match = match_sleeper_player(
+            player["playerName"],
+            player["position"],
+            player.get("team"),
+            sleeper_index,
+        )
+        match_report.append(
+            {
+                "playerName": player["playerName"],
+                "position": player["position"],
+                "team": player.get("team"),
+                "status": match["status"],
+                "playerId": match["player_id"],
+                "candidates": match["candidates"],
+            }
+        )
+        if not match["player_id"]:
+            continue
+
+        proj_row = projection_by_name(projections_artifact, player["position"]).get(
+            player["playerName"]
+        )
+        sort_points = (
+            proj_row["projectedPoints"]
+            if proj_row
+            else round1((player.get("fantasyPointsPerGame") or 0) * 17, 1)
+        )
+        ranking_rows.append(
+            {
+                "player_id": match["player_id"],
+                "rank": 0,
+                "tier": tier_for_position_rank(player.get("positionRank")),
+                "position_rank": player.get("positionRank"),
+                "position": player["position"],
+                "production_score": player.get("productionScore"),
+                "sort_points": sort_points,
+            }
+        )
+
+        if player["position"] in PROJECTION_POSITIONS and proj_row:
+            projection_rows.append(
+                {
+                    "playerId": match["player_id"],
+                    "projectedPoints": proj_row["projectedPoints"],
+                    "floor": proj_row.get("projectedFloor"),
+                    "ceiling": proj_row.get("projectedCeiling"),
+                    "source": "model:point-projections",
+                }
+            )
+
+    ranking_deduped = dedupe_ranking_rows_by_player_id(ranking_rows)
+    projection_deduped = dedupe_projection_rows_by_player_id(projection_rows)
+    ranking_deduped.sort(key=lambda row: row["sort_points"], reverse=True)
+    for index, row in enumerate(ranking_deduped, start=1):
+        row["rank"] = index
+
+    rankings = []
+    for row in ranking_deduped:
+        entry: dict[str, Any] = {
+            "playerId": row["player_id"],
+            "rank": row["rank"],
+            "source": "model:production-score",
+        }
+        if row.get("tier") is not None:
+            entry["tier"] = row["tier"]
+        if row.get("position_rank") is not None:
+            entry["positionRank"] = row["position_rank"]
+        rankings.append(entry)
+
+    return {
+        "rankings": rankings,
+        "projections": projection_deduped,
+        "match_report": match_report,
+        "deduped_ranking_rows": len(ranking_rows) - len(ranking_deduped),
+        "deduped_projection_rows": len(projection_rows) - len(projection_deduped),
+    }
+
+
+def serialize_rankings(rankings: list[dict[str, Any]]) -> str:
+    lines = []
+    for ranking in rankings:
+        fields = [
+            f"playerId: '{ranking['playerId']}'",
+            f"rank: {ranking['rank']}",
+        ]
+        if ranking.get("tier") is not None:
+            fields.append(f"tier: {ranking['tier']}")
+        if ranking.get("positionRank") is not None:
+            fields.append(f"positionRank: {ranking['positionRank']}")
+        fields.append(f"source: '{ranking['source']}'")
+        lines.append(f"  {{ {', '.join(fields)} }},")
+    return (
+        "import type { Ranking } from '../../domain/types'\n\n"
+        f"// Generated by {GENERATOR_NOTE} — do not edit by hand.\n"
+        "export const modelRankings: Ranking[] = [\n"
+        + "\n".join(lines)
+        + "\n]\n"
+    )
+
+
+def serialize_projections(projections: list[dict[str, Any]]) -> str:
+    lines = []
+    for projection in projections:
+        fields = [
+            f"playerId: '{projection['playerId']}'",
+            f"projectedPoints: {projection['projectedPoints']}",
+        ]
+        if projection.get("floor") is not None:
+            fields.append(f"floor: {projection['floor']}")
+        if projection.get("ceiling") is not None:
+            fields.append(f"ceiling: {projection['ceiling']}")
+        fields.append(f"source: '{projection['source']}'")
+        lines.append(f"  {{ {', '.join(fields)} }},")
+    return (
+        "import type { Projection } from '../../domain/types'\n\n"
+        f"// Generated by {GENERATOR_NOTE} — do not edit by hand.\n"
+        "export const modelProjections: Projection[] = [\n"
+        + "\n".join(lines)
+        + "\n]\n"
+    )
+
+
+MODEL_NOTES_STUB = """import type { PlayerNote } from '../../domain/types'
+
+// Generated by models/fcc_model/promote.py — do not edit by hand.
+export const modelNotes: PlayerNote[] = []
+"""
+
+
+def write_generated_ts(name: str, contents: str) -> Path:
+    path = GENERATED_TS / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(contents, encoding="utf-8")
+    return path.relative_to(REPO_ROOT)
+
+
+def promote_to_prod(
+    *,
+    scores_artifact: dict[str, Any],
+    projections_artifact: dict[str, Any],
+    season: str,
+    refresh_sleeper: bool = False,
+    write_match_report: bool = True,
+) -> dict[str, Any]:
+    """Write match report + src/data/generated/*.ts (same contract as npm data:promote)."""
+    sleeper = resolve_sleeper_players(refresh=refresh_sleeper)
+    index = index_sleeper_players(sleeper["players"])
+    built = build_app_artifacts(scores_artifact, projections_artifact, season, index)
+
+    matched = sum(1 for r in built["match_report"] if r["status"] == "matched")
+    ambiguous = sum(1 for r in built["match_report"] if r["status"] == "ambiguous")
+    unmatched = sum(1 for r in built["match_report"] if r["status"] == "unmatched")
+
+    if write_match_report:
+        write_json_artifact(
+            "app_promote_match_report.json",
+            {
+                "generatedAt": scores_artifact.get("generatedAt"),
+                "season": season,
+                "sleeperOrigin": sleeper["origin"],
+                "matched": matched,
+                "ambiguous": ambiguous,
+                "unmatched": unmatched,
+                "entries": built["match_report"],
+            },
+        )
+
+    ranking_path = write_generated_ts(
+        "modelRankings.ts", serialize_rankings(built["rankings"])
+    )
+    projection_path = write_generated_ts(
+        "modelProjections.ts", serialize_projections(built["projections"])
+    )
+    notes_path = write_generated_ts("modelNotes.ts", MODEL_NOTES_STUB)
+
+    return {
+        **built,
+        "season": season,
+        "matched": matched,
+        "ambiguous": ambiguous,
+        "unmatched": unmatched,
+        "sleeper_origin": sleeper["origin"],
+        "paths": {
+            "rankings": str(ranking_path),
+            "projections": str(projection_path),
+            "notes": str(notes_path),
+        },
+    }

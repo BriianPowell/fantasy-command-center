@@ -1,0 +1,200 @@
+"""Point projection calibration."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pandas as pd
+
+from .stats import (
+    LinearFit,
+    linear_regression,
+    mean,
+    mean_absolute_error,
+    quantile,
+    round1,
+)
+from .transitions import build_transitions, collect_score_transition_pairs
+
+MIN_OBSERVATIONS = 30
+FLOOR_QUANTILE = 0.2
+CEILING_QUANTILE = 0.8
+ASSUMED_GAMES = 17
+VALIDATED_POSITIONS = ["QB", "RB", "WR", "TE"]
+
+
+def _analyze_position(
+    scores: pd.DataFrame, position: str, seasons: list[str]
+) -> dict[str, Any]:
+    pairs = collect_score_transition_pairs(scores, position, seasons)
+    transitions = build_transitions(seasons)
+
+    if pairs.empty:
+        empty_fit = {"intercept": 0.0, "slope": 0.0, "r": 0.0, "r2": 0.0}
+        return {
+            "n": 0,
+            "fit": empty_fit,
+            "validation": {"cvImprovement": 0.0, "folds": [], "foldsBeatingBaseline": 0},
+            "floorOffset": 0.0,
+            "ceilingOffset": 0.0,
+            "trusted": False,
+        }
+
+    xs = pairs["productionScore"].tolist()
+    ys = pairs["fppgNext"].tolist()
+    overall = linear_regression(xs, ys)
+
+    out_of_fold_residuals: list[float] = []
+    folds: list[dict[str, Any]] = []
+
+    for test_transition in transitions:
+        train = pairs[pairs["transition"] != test_transition]
+        test = pairs[pairs["transition"] == test_transition]
+        if len(train) < MIN_OBSERVATIONS or test.empty:
+            continue
+
+        fit = linear_regression(
+            train["productionScore"].tolist(),
+            train["fppgNext"].tolist(),
+        )
+        naive = mean(train["fppgNext"].tolist())
+
+        actual = test["fppgNext"].tolist()
+        predicted = [
+            fit.intercept + fit.slope * score
+            for score in test["productionScore"].tolist()
+        ]
+        baseline_predicted = [naive] * len(actual)
+
+        for i, act in enumerate(actual):
+            out_of_fold_residuals.append(act - predicted[i])
+
+        mae = mean_absolute_error(actual, predicted)
+        baseline_mae = mean_absolute_error(actual, baseline_predicted)
+        improvement = (
+            0.0
+            if baseline_mae == 0
+            else ((baseline_mae - mae) / baseline_mae) * 100
+        )
+        folds.append(
+            {
+                "testTransition": test_transition,
+                "n": len(test),
+                "mae": round1(mae, 2),
+                "baselineMae": round1(baseline_mae, 2),
+                "improvement": round1(improvement, 1),
+            }
+        )
+
+    cv_improvement = round1(mean([f["improvement"] for f in folds]), 1)
+    folds_beating = sum(1 for f in folds if f["improvement"] > 0)
+    trusted = (
+        len(pairs) >= MIN_OBSERVATIONS
+        and cv_improvement > 0
+        and folds_beating > len(folds) / 2
+    )
+
+    return {
+        "n": len(pairs),
+        "fit": {
+            "intercept": round1(overall.intercept, 3),
+            "slope": round1(overall.slope, 3),
+            "r": round1(overall.r, 3),
+            "r2": round1(overall.r2, 3),
+        },
+        "validation": {
+            "cvImprovement": cv_improvement,
+            "folds": folds,
+            "foldsBeatingBaseline": folds_beating,
+        },
+        "floorOffset": round1(quantile(out_of_fold_residuals, FLOOR_QUANTILE), 1),
+        "ceilingOffset": round1(
+            quantile(out_of_fold_residuals, CEILING_QUANTILE), 1
+        ),
+        "trusted": trusted,
+    }
+
+
+def _project_latest_season(
+    scores: pd.DataFrame,
+    position: str,
+    seasons: list[str],
+    analysis: dict[str, Any],
+) -> list[dict[str, Any]]:
+    latest = seasons[-1]
+    fit = analysis["fit"]
+    candidates = scores[
+        (scores["season"] == latest)
+        & (scores["position"] == position)
+        & (scores["qualified"] == True)  # noqa: E712
+    ]
+
+    projections: list[dict[str, Any]] = []
+    for _, player in candidates.iterrows():
+        rate = max(
+            0.0,
+            round1(fit["intercept"] + fit["slope"] * player["productionScore"], 1),
+        )
+        floor_rate = max(0.0, round1(rate + analysis["floorOffset"], 1))
+        ceiling_rate = max(0.0, round1(rate + analysis["ceilingOffset"], 1))
+        projections.append(
+            {
+                "playerName": player["playerName"],
+                "team": player["team"],
+                "productionScore": player["productionScore"],
+                "projectedFantasyPointsPerGame": rate,
+                "projectedFloorPerGame": floor_rate,
+                "projectedCeilingPerGame": ceiling_rate,
+                "projectedPoints": round1(rate * ASSUMED_GAMES, 1),
+                "projectedFloor": round1(floor_rate * ASSUMED_GAMES, 1),
+                "projectedCeiling": round1(ceiling_rate * ASSUMED_GAMES, 1),
+            }
+        )
+
+    projections.sort(
+        key=lambda row: row["projectedFantasyPointsPerGame"], reverse=True
+    )
+    return projections
+
+
+def build_point_projections_from_scores(
+    scores: pd.DataFrame, seasons: list[str], *, generated_at: str | None = None
+) -> dict[str, Any]:
+    """Build the same artifact shape as data:projections."""
+    positions: dict[str, Any] = {}
+    for position in VALIDATED_POSITIONS:
+        analysis = _analyze_position(scores, position, seasons)
+        positions[position] = {
+            **analysis,
+            "projections": _project_latest_season(scores, position, seasons, analysis),
+        }
+
+    return {
+        "generatedAt": generated_at,
+        "seasons": seasons,
+        "minObservations": MIN_OBSERVATIONS,
+        "floorQuantile": FLOOR_QUANTILE,
+        "ceilingQuantile": CEILING_QUANTILE,
+        "assumedGames": ASSUMED_GAMES,
+        "source": "fcc_model (python)",
+        "positions": positions,
+    }
+
+
+def compare_fit_to_artifact(
+    recompute: dict, artifact: dict, position: str
+) -> pd.DataFrame:
+    """Side-by-side fit stats (recompute vs on-disk artifact) for notebook gates."""
+    py = recompute["positions"][position]["fit"]
+    saved = artifact["positions"][position]["fit"]
+    return pd.DataFrame(
+        [
+            {
+                "field": k,
+                "recompute": py[k],
+                "artifact": saved[k],
+                "delta": round(py[k] - saved[k], 4),
+            }
+            for k in ("intercept", "slope", "r", "r2")
+        ]
+    )

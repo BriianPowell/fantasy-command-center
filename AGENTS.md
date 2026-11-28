@@ -12,27 +12,32 @@ npm run test
 npm run build
 ```
 
-Same sequence as `.github/workflows/deploy-pages.yml` on `main`. After changing offline model scripts (`models/**/*.mjs`), `npm run test` still applies (Vitest picks up `models/**/*.test.mjs`).
+Same sequence as `.github/workflows/deploy-pages.yml` on `main`. Model changes: `uv run pytest models/fcc_model/tests/ -q`. App tests: `npm run test` (Vitest, `src/` only).
 
 Optional before commit: `npm run format:check`
 
+After changing `models/fcc_model/`: `uv run pytest models/fcc_model/tests/ -q` (from repo root).
+
 ## Commands
 
-| Command                                   | Purpose                                                                 |
-| ----------------------------------------- | ----------------------------------------------------------------------- |
-| `npm run dev`                             | Local Vite dev server                                                   |
-| `npm run preview`                         | Preview production build                                                |
-| `npm run lint` / `npm run lint:fix`       | ESLint                                                                  |
-| `npm run format` / `npm run format:check` | Prettier                                                                |
-| `npm run deploy`                          | Build + `gh-pages` (manual; CI deploys on `main`)                       |
-| `npm run data:check` … `data:promote`     | Offline ranking pipeline — runbook in `models/player-ranking/README.md` |
+| Command                                   | Purpose                                                       |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| `npm run dev`                             | Local Vite dev server                                         |
+| `npm run preview`                         | Preview production build                                      |
+| `npm run lint` / `npm run lint:fix`       | ESLint                                                        |
+| `npm run format` / `npm run format:check` | Prettier                                                      |
+| `npm run deploy`                          | Build + `gh-pages` (manual; CI deploys on `main`)             |
+| `npm run data:check` … `data:promote`     | Offline model via `uv run fcc` — `models/notebooks/README.md` |
 
 Node version: `.nvmrc` (used by CI).
 
 ## Layout
 
 - **`src/`** — Application only (`tsconfig.json` `include`s `src`). Entry: `App.tsx` → `LeagueDashboard`. Sleeper: `src/providers/sleeper/`. Draft logic: `src/analysis/`, `src/strategy/`. Modules: `src/modules/draft-room/`, `locker-room/`, `film-room/`.
-- **`models/`** — Offline Node scripts and tests; not part of the Vite bundle.
+- **`models/`** — Offline Python `fcc` model only; not part of the Vite bundle.
+- **`models/`** — Offline pipeline hub: [`models/README.md`](models/README.md).
+- **`models/fcc_model/`** — Python package (`pyproject.toml` at repo root, `uv sync`, `fcc` CLI) + `tests/`.
+- **`models/notebooks/`** — Jupyter workbooks (repo-root `.venv`).
 - **`data/raw/`**, **`data/model/`** — Gitignored vendor + derived JSON; never commit.
 - **`src/data/generated/`** — Tracked TS stubs/exports promoted from the model (see GitHub issues #34 / #35).
 - **`.cursor/rules/`** — Extra agent constraints (workflow, CSS, Sleeper shapes, draft scoring).
@@ -40,7 +45,7 @@ Node version: `.nvmrc` (used by CI).
 ## How the pieces connect
 
 1. **Live app:** Sleeper API → normalizers → domain types → modules. Default leagues: `src/config/fantasyConfig.ts`.
-2. **Rankings (offline):** FantasyPros CSVs → `models/ingest/fantasypros/` → `data:import` / `scores` / `correlations` / `weights` / `projections` → JSON under `data/model/` → (manual) promote to `src/data/generated/*.ts` → `src/data/defaultInputs.ts` → Draft Room / value scoring.
+2. **Rankings (offline):** FantasyPros CSVs → `fcc check` / `import` → `data:profiles` / `scores` / `correlations` / `weights` / `projections` → JSON under `data/model/` → promote to `src/data/generated/*.ts` → Draft Room / value scoring.
 
 ## Conventions
 
@@ -61,6 +66,7 @@ Node version: `.nvmrc` (used by CI).
 ## Graph / orientation
 
 - Refresh: `graphify update .` (writes gitignored `graphify-out/`).
+- Pipeline design (target): `models/PIPELINE.md`.
 - Detailed ranking runbook: `models/player-ranking/README.md`.
 - Ingest contract: `models/ingest/fantasypros/README.md`, `data/README.md`.
 

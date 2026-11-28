@@ -14,6 +14,7 @@ Current artifacts:
 | ----------------------------------- | --------------------------- |
 | `historical_player_seasons.json`    | `npm run data:import`       |
 | `ingest_manifest.json`              | `npm run data:import`       |
+| `advanced_player_rows.json`         | `npm run data:import`       |
 | `team_oline_profiles.json`          | `npm run data:profiles`     |
 | `team_dline_profiles.json`          | `npm run data:profiles`     |
 | `player_production_scores.json`     | `npm run data:scores`       |
