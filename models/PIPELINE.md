@@ -189,6 +189,14 @@ Small, reviewable steps:
 5. **Promote emits `modelManifest.ts`** — minimal fields for the app.
 6. **Update runbooks** — yearly flow = `data:build` → `npm run test` / `build` → commit `src/data/generated`.
 
+### Typed boundaries (done)
+
+- **`schemas.py`** — `StageResult`, `IngestSource`, `ExportMeta`, `PipelineManifest` (camelCase on disk, snake_case in Python).
+- **`artifact_schemas.py`** — a Pydantic contract per `data/model/*.json` artifact plus the committed ingest schema bundle. `io.py` validates on every write (before touching disk) and read; payloads are never rewritten, so output stays byte-identical.
+- **`config.SeasonModelConfig`** — validated config (known scoring mode, ≥1 season).
+- **`pipeline.BuildRun`** — owns the stage list and shared context for one run; `run_build()` is a thin wrapper.
+- The numeric core (`stats`, `scores`, `weights`, `profiles`, `projections`) stays plain functions over dicts so Node parity is exact. Adding a field means updating the model in `artifact_schemas.py`; unknown keys fail loudly.
+
 ---
 
 ## Yearly checklist (target)

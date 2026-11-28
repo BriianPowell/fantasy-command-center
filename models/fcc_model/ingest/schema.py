@@ -7,12 +7,16 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from fcc_model.artifact_schemas import SchemaBundle
+
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema_reports.json"
 
 
 @lru_cache(maxsize=1)
 def _bundle() -> dict[str, Any]:
-    return json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+    raw = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+    SchemaBundle.model_validate(raw)  # fail fast on a malformed contract
+    return raw
 
 
 def position_by_token() -> dict[str, str]:
