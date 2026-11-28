@@ -1,6 +1,3 @@
-# A devshell/direnv PYTHONPATH (e.g. nix) can shadow the repo .venv packages.
-unset PYTHONPATH
-
 npx lint-staged
 npm run test
 

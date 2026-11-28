@@ -14,22 +14,22 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "lint:py": "env -u PYTHONPATH uv run ruff check models",
-    "format:py": "env -u PYTHONPATH uv run ruff format models",
-    "format:py:check": "env -u PYTHONPATH uv run ruff format --check models",
+    "lint:py": "uv run ruff check models",
+    "format:py": "uv run ruff format models",
+    "format:py:check": "uv run ruff format --check models",
     "prepare": "husky",
     "deploy": "npm run build && gh-pages -d dist",
-    "data:fetch": "env -u PYTHONPATH uv run fcc fetch",
-    "data:check": "env -u PYTHONPATH uv run fcc check",
-    "data:import": "env -u PYTHONPATH uv run fcc import",
-    "data:profiles": "env -u PYTHONPATH uv run fcc profiles",
-    "data:correlations": "env -u PYTHONPATH uv run fcc correlations",
-    "data:scores": "env -u PYTHONPATH uv run fcc scores",
-    "data:weights": "env -u PYTHONPATH uv run fcc weights",
-    "data:projections": "env -u PYTHONPATH uv run fcc projections",
-    "data:promote": "env -u PYTHONPATH uv run fcc promote",
-    "data:pipeline": "env -u PYTHONPATH uv run fcc pipeline",
-    "data:build": "env -u PYTHONPATH uv run fcc build"
+    "data:fetch": "uv run fcc fetch",
+    "data:check": "uv run fcc check",
+    "data:import": "uv run fcc import",
+    "data:profiles": "uv run fcc profiles",
+    "data:correlations": "uv run fcc correlations",
+    "data:scores": "uv run fcc scores",
+    "data:weights": "uv run fcc weights",
+    "data:projections": "uv run fcc projections",
+    "data:promote": "uv run fcc promote",
+    "data:pipeline": "uv run fcc pipeline",
+    "data:build": "uv run fcc build"
   },
   "dependencies": {
     "react": "^19.2.8",
@@ -68,8 +68,8 @@
       "prettier --write"
     ],
     "models/**/*.{py,ipynb}": [
-      "env -u PYTHONPATH uv run ruff check --fix",
-      "env -u PYTHONPATH uv run ruff format"
+      "uv run ruff check --fix",
+      "uv run ruff format"
     ]
   },
   "allowScripts": {
