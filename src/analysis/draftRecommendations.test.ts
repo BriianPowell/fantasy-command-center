@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { buildDraftRecommendations } from './draftRecommendations'
+import { defaultRankings } from '../data/defaultInputs'
 import type {
   DraftState,
   LeagueSettings,
   Player,
   Position,
+  Ranking,
 } from '../domain/types'
 
 const leagueSettings: LeagueSettings = {
@@ -922,5 +924,119 @@ describe('buildDraftRecommendations', () => {
     expect(
       recommendations.map((recommendation) => recommendation.player.id)
     ).toContain(veteran.id)
+  })
+})
+
+describe('buildDraftRecommendations with modeled rankings', () => {
+  const modelRanking = (
+    playerId: string,
+    rank: number,
+    tier?: number
+  ): Ranking => ({
+    playerId,
+    rank,
+    tier,
+    source: 'model:production-score',
+  })
+
+  it('lets modeled rankings override Sleeper search-rank order and value', () => {
+    const sleeperFavorite = makePlayer({
+      id: 'sleeper-favorite',
+      position: 'WR',
+      searchRank: 1,
+    })
+    const modelFavorite = makePlayer({
+      id: 'model-favorite',
+      position: 'WR',
+      searchRank: 60,
+    })
+
+    const recommendations = buildDraftRecommendations({
+      leagueSettings,
+      notes: [],
+      players: [sleeperFavorite, modelFavorite],
+      projections: [],
+      rankings: [
+        modelRanking(modelFavorite.id, 1, 1),
+        modelRanking(sleeperFavorite.id, 120, 6),
+      ],
+      unavailablePlayerIds: new Set(),
+    })
+
+    expect(
+      recommendations.map((recommendation) => recommendation.player.id)
+    ).toEqual([modelFavorite.id, sleeperFavorite.id])
+    expect(recommendations[0].valueScore).toBeGreaterThan(
+      recommendations[1].valueScore
+    )
+  })
+
+  it('is deterministic for identical inputs', () => {
+    const players = [
+      makePlayer({ id: 'a', position: 'RB', searchRank: 20 }),
+      makePlayer({ id: 'b', position: 'RB', searchRank: 5 }),
+      makePlayer({ id: 'c', position: 'WR', searchRank: 12 }),
+    ]
+    const input = {
+      leagueSettings,
+      notes: [],
+      players,
+      projections: [],
+      rankings: [modelRanking('a', 3, 1), modelRanking('c', 9, 2)],
+      unavailablePlayerIds: new Set<string>(),
+    }
+
+    const first = buildDraftRecommendations(input)
+    const second = buildDraftRecommendations(input)
+
+    expect(second.map((r) => [r.player.id, r.valueScore])).toEqual(
+      first.map((r) => [r.player.id, r.valueScore])
+    )
+  })
+
+  it('still applies availability and board-position filters to top-ranked players', () => {
+    const taken = makePlayer({ id: 'taken', position: 'RB', searchRank: 1 })
+    const kicker = makePlayer({ id: 'kicker', position: 'K', searchRank: 2 })
+    const open = makePlayer({ id: 'open', position: 'RB', searchRank: 80 })
+
+    const recommendations = buildDraftRecommendations({
+      leagueSettings,
+      notes: [],
+      players: [taken, kicker, open],
+      projections: [],
+      rankings: [
+        modelRanking(taken.id, 1, 1),
+        modelRanking(kicker.id, 2, 1),
+        modelRanking(open.id, 200, 8),
+      ],
+      unavailablePlayerIds: new Set([taken.id]),
+    })
+
+    expect(
+      recommendations.map((recommendation) => recommendation.player.id)
+    ).toEqual([open.id])
+  })
+
+  it('consumes the generated model rankings from defaultInputs', () => {
+    const sorted = [...defaultRankings].sort((a, b) => a.rank - b.rank)
+    const best = sorted[0]
+    const worst = sorted[sorted.length - 1]
+
+    const recommendations = buildDraftRecommendations({
+      leagueSettings,
+      notes: [],
+      players: [
+        makePlayer({ id: best.playerId, position: 'WR', searchRank: 50 }),
+        makePlayer({ id: worst.playerId, position: 'WR', searchRank: 50 }),
+      ],
+      projections: [],
+      rankings: defaultRankings,
+      unavailablePlayerIds: new Set(),
+    })
+
+    expect(recommendations[0].player.id).toBe(best.playerId)
+    expect(recommendations[0].valueScore).toBeGreaterThan(
+      recommendations[1].valueScore
+    )
   })
 })

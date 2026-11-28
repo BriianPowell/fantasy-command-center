@@ -1,0 +1,140 @@
+import pandas as pd
+import pytest
+
+from fcc_model.projections import (
+    ASSUMED_GAMES,
+    MIN_OBSERVATIONS,
+    build_point_projections_from_scores,
+)
+from fcc_model.transitions import build_transitions, collect_score_transition_pairs
+
+SEASONS = ["2022", "2023", "2024", "2025"]
+
+
+def _score_row(name: str, season: str, score: float, fppg: float, position="WR"):
+    return {
+        "playerName": name,
+        "team": "XYZ",
+        "position": position,
+        "season": season,
+        "qualified": True,
+        "productionScore": score,
+        "fantasyPointsPerGame": fppg,
+    }
+
+
+def _linear_scores(n_players: int, *, position="WR") -> pd.DataFrame:
+    """Next-season FPPG is exactly 4 + 0.2 * this season's production score."""
+    rows = []
+    for i in range(n_players):
+        name = f"{position}-{i}"
+        score = 20.0 + 60.0 * i / max(n_players - 1, 1)
+        rows.extend(
+            _score_row(name, season, score, 4.0 + 0.2 * score, position)
+            for season in SEASONS
+        )
+    return pd.DataFrame(rows)
+
+
+def test_build_transitions_pairs_consecutive_seasons():
+    assert build_transitions(["2024", "2022", "2023"]) == ["2022->2023", "2023->2024"]
+
+
+def test_transition_pairs_join_same_player_to_next_season():
+    scores = pd.DataFrame(
+        [
+            _score_row("A", "2022", 50.0, 10.0),
+            _score_row("A", "2023", 60.0, 12.0),
+            _score_row("B", "2022", 40.0, 8.0),  # no 2023 row -> dropped
+            _score_row("C", "2023", 70.0, 14.0),  # no 2022 row -> dropped
+        ]
+    )
+    pairs = collect_score_transition_pairs(scores, "WR", ["2022", "2023"])
+    assert pairs["playerName"].tolist() == ["A"]
+    assert pairs["productionScore"].tolist() == [50.0]
+    assert pairs["fppgNext"].tolist() == [12.0]
+
+
+def test_transition_pairs_ignore_unqualified_and_other_positions():
+    scores = pd.DataFrame(
+        [
+            _score_row("A", "2022", 50.0, 10.0),
+            {**_score_row("A", "2023", 60.0, 12.0), "qualified": False},
+            _score_row("D", "2022", 50.0, 10.0, position="RB"),
+            _score_row("D", "2023", 60.0, 12.0, position="RB"),
+        ]
+    )
+    assert collect_score_transition_pairs(scores, "WR", ["2022", "2023"]).empty
+
+
+def test_fit_recovers_line_and_is_trusted():
+    artifact = build_point_projections_from_scores(_linear_scores(40), SEASONS)
+    wr = artifact["positions"]["WR"]
+    assert wr["fit"]["slope"] == pytest.approx(0.2, abs=1e-3)
+    assert wr["fit"]["intercept"] == pytest.approx(4.0, abs=1e-3)
+    assert wr["fit"]["r2"] == pytest.approx(1.0, abs=1e-3)
+    assert wr["n"] >= MIN_OBSERVATIONS
+    assert wr["trusted"] is True
+
+
+def test_cv_gate_beats_naive_baseline_on_majority_of_folds():
+    validation = build_point_projections_from_scores(_linear_scores(40), SEASONS)[
+        "positions"
+    ]["WR"]["validation"]
+    assert len(validation["folds"]) == len(SEASONS) - 1
+    assert validation["cvImprovement"] > 0
+    assert validation["foldsBeatingBaseline"] == len(validation["folds"])
+
+
+def test_too_few_observations_is_untrusted():
+    wr = build_point_projections_from_scores(_linear_scores(5), SEASONS)["positions"][
+        "WR"
+    ]
+    assert wr["n"] < MIN_OBSERVATIONS
+    assert wr["trusted"] is False
+
+
+def test_noise_free_residuals_give_zero_width_band():
+    wr = build_point_projections_from_scores(_linear_scores(40), SEASONS)["positions"][
+        "WR"
+    ]
+    assert wr["floorOffset"] == pytest.approx(0.0, abs=0.1)
+    assert wr["ceilingOffset"] == pytest.approx(0.0, abs=0.1)
+
+
+def test_floor_below_ceiling_from_residual_quantiles():
+    scores = _linear_scores(40)
+    # Deterministic noise on the *next* season so residuals have real spread.
+    noisy = scores.copy()
+    noisy["fantasyPointsPerGame"] = [
+        value + (-1.5 if i % 2 else 1.5)
+        for i, value in enumerate(noisy["fantasyPointsPerGame"])
+    ]
+    wr = build_point_projections_from_scores(noisy, SEASONS)["positions"]["WR"]
+    assert wr["floorOffset"] < 0 < wr["ceilingOffset"]
+    for row in wr["projections"]:
+        assert (
+            row["projectedFloorPerGame"]
+            <= row["projectedFantasyPointsPerGame"]
+            <= row["projectedCeilingPerGame"]
+        )
+
+
+def test_projections_cover_latest_season_and_scale_by_assumed_games():
+    wr = build_point_projections_from_scores(_linear_scores(40), SEASONS)["positions"][
+        "WR"
+    ]
+    assert len(wr["projections"]) == 40
+    rates = [row["projectedFantasyPointsPerGame"] for row in wr["projections"]]
+    assert rates == sorted(rates, reverse=True)
+    top = wr["projections"][0]
+    assert top["projectedPoints"] == pytest.approx(
+        top["projectedFantasyPointsPerGame"] * ASSUMED_GAMES, abs=0.1
+    )
+
+
+def test_unvalidated_positions_are_empty_but_present():
+    artifact = build_point_projections_from_scores(_linear_scores(40), SEASONS)
+    assert artifact["positions"]["QB"]["n"] == 0
+    assert artifact["positions"]["QB"]["projections"] == []
+    assert artifact["positions"]["QB"]["trusted"] is False
