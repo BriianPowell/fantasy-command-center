@@ -4,6 +4,7 @@ from fcc_model import pipeline
 from fcc_model.config import SeasonModelConfig
 from fcc_model.pipeline import BuildOptions, BuildRun, run_build
 from fcc_model.pipeline_stages import PipelineError
+from fcc_model.runbook import GateResult
 from fcc_model.schemas import ExportMeta, IngestSource, StageResult
 
 
@@ -43,6 +44,11 @@ def stubbed(monkeypatch):
     )
     monkeypatch.setattr(
         pipeline,
+        "evaluate_build_gates",
+        lambda c, promoted: [GateResult("stub_gate", True, "ok")],
+    )
+    monkeypatch.setattr(
+        pipeline,
         "write_pipeline_manifest",
         lambda m: "data/model/pipeline_manifest.json",
     )
@@ -66,6 +72,7 @@ def test_build_runs_stages_in_order(stubbed):
     ]
     assert result["export"].matched == 1
     assert result["manifest"].ingest_source.root == "/r"
+    assert [g.name for g in result["manifest"].gates] == ["stub_gate"]
 
 
 def test_build_without_promote_has_no_export(stubbed):
