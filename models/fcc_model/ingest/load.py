@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from fcc_model.row_schemas import IngestRowError
+
 from .parse import parse_advanced_rows, parse_statistics_rows
 from .schema import reports
 from .source import list_seasons, resolve_source_root
@@ -56,16 +58,21 @@ def load_season_data(
                 "position": report["position"],
                 "season": season,
             }
-            if report["kind"] == "statistics":
-                players.extend(
-                    parse_statistics_rows(
-                        **shared,
-                        version=check["version"],
-                        imported_at=stamp,
+            try:
+                if report["kind"] == "statistics":
+                    players.extend(
+                        parse_statistics_rows(
+                            **shared,
+                            version=check["version"],
+                            imported_at=stamp,
+                        )
                     )
+                else:
+                    advanced.extend(parse_advanced_rows(**shared))
+            except IngestRowError as error:
+                errors.append(
+                    {"season": season, "id": check["id"], "message": str(error)}
                 )
-            else:
-                advanced.extend(parse_advanced_rows(**shared))
         manifest_seasons.append(
             {"season": season, "files": [summarize_check(c) for c in result["files"]]}
         )

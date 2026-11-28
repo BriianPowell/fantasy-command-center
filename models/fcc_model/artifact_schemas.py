@@ -15,13 +15,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-
-class _Strict(BaseModel):
-    """camelCase keys, unknown keys rejected."""
-
-    model_config = ConfigDict(
-        extra="forbid", alias_generator=to_camel, populate_by_name=True
-    )
+from .row_schemas import AdvancedPlayerRow, HistoricalPlayerSeason, SourceStamp
+from .schemas import CamelModel as _Strict
 
 
 class _Open(BaseModel):
@@ -33,12 +28,6 @@ class _Open(BaseModel):
 
 
 # --- shared -----------------------------------------------------------------
-
-
-class SourceStamp(_Strict):
-    source: str
-    imported_at: str
-    version: str
 
 
 class Fit(_Strict):
@@ -81,29 +70,11 @@ class SeasonValidation(_Strict):
 # --- historical / advanced (ingest) ----------------------------------------
 
 
-class HistoricalPlayerSeason(_Open):
-    player_name: str
-    team: str | None = None
-    position: str
-    season: str
-    games: float | None = None
-    fantasy_points: float | None = None
-    fantasy_points_per_game: float | None = None
-    source: SourceStamp
-
-
 class HistoricalSeasonsArtifact(_Strict):
     generated_at: str
     seasons: list[str]
     record_count: int
     records: list[HistoricalPlayerSeason]
-
-
-class AdvancedPlayerRow(_Open):
-    player_name: str
-    team: str | None = None
-    position: str
-    season: str
 
 
 class IngestSourceBlock(_Strict):

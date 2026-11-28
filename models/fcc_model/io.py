@@ -8,7 +8,7 @@ from typing import Any
 import pandas as pd
 
 from .artifact_schemas import validate_artifact
-from .paths import DATA_MODEL, REPO_ROOT, require_artifact
+from .paths import DATA_MODEL, display_path, require_artifact
 
 
 def load_historical_players() -> tuple[pd.DataFrame, dict[str, Any]]:
@@ -38,4 +38,4 @@ def write_json_artifact(name: str, payload: dict[str, Any]) -> str:
     path = DATA_MODEL / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"{json.dumps(payload, indent=2)}\n", encoding="utf-8")
-    return str(path.relative_to(REPO_ROOT))
+    return display_path(path)

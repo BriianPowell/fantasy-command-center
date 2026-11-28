@@ -60,29 +60,48 @@ def test_unregistered_artifact_is_not_validated():
     assert validate_artifact("app_promote_match_report.json", {"anything": 1}) is None
 
 
-def test_historical_records_allow_extra_stat_columns():
-    payload = {
+def _historical_payload(**record_overrides):
+    record = {
+        "playerName": "A B",
+        "team": "XYZ",
+        "position": "QB",
+        "season": "2025",
+        "games": 17.0,
+        "fantasyPoints": 300.0,
+        "fantasyPointsPerGame": 17.6,
+        "passingYards": 4000.0,
+        "source": SOURCE,
+    }
+    record.update(record_overrides)
+    return {
         "generatedAt": "t",
         "seasons": ["2025"],
         "recordCount": 1,
-        "records": [
-            {
-                "playerName": "A B",
-                "team": "XYZ",
-                "position": "QB",
-                "season": "2025",
-                "games": 17.0,
-                "passingYards": 4000.0,
-                "source": SOURCE,
-            }
-        ],
+        "records": [record],
     }
+
+
+def test_historical_records_accept_core_stats_and_position_extras():
+    payload = _historical_payload(stats={"sacks": 40.0})
     assert validate_artifact("historical_player_seasons.json", payload) is not None
+
+
+def test_historical_records_reject_unmapped_columns():
+    with pytest.raises(ArtifactValidationError):
+        validate_artifact(
+            "historical_player_seasons.json", _historical_payload(mysteryColumn=1.0)
+        )
+
+
+def test_historical_records_require_core_fields():
+    payload = _historical_payload()
+    del payload["records"][0]["fantasyPoints"]
+    with pytest.raises(ArtifactValidationError):
+        validate_artifact("historical_player_seasons.json", payload)
 
 
 def test_write_validates_before_touching_disk(tmp_path, monkeypatch):
     monkeypatch.setattr(fcc_io, "DATA_MODEL", tmp_path)
-    monkeypatch.setattr(fcc_io, "REPO_ROOT", tmp_path.parent)
     with pytest.raises(ArtifactValidationError):
         fcc_io.write_json_artifact("player_production_scores.json", {"scores": []})
     assert not (tmp_path / "player_production_scores.json").exists()

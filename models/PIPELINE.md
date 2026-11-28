@@ -193,6 +193,8 @@ Small, reviewable steps:
 
 - **`schemas.py`** — `StageResult`, `IngestSource`, `ExportMeta`, `PipelineManifest` (camelCase on disk, snake_case in Python).
 - **`artifact_schemas.py`** — a Pydantic contract per `data/model/*.json` artifact plus the committed ingest schema bundle. `io.py` validates on every write (before touching disk) and read; payloads are never rewritten, so output stays byte-identical.
+- **`row_schemas.py`** — strict row models for importer output (`HistoricalPlayerSeason`, `AdvancedPlayerRow`). `ingest/parse.py` validates every parsed row and raises `IngestRowError` with season/position/row context; `ingest/load.py` turns that into an import validation error. Non-core statistics columns (kicker/DST) are routed to the open `stats` dict; advanced rows reject unmapped columns.
+- **Synthetic end-to-end test** — `tests/synthetic_source.py` generates deterministic CSVs from the real column contract (no vendor data), and `tests/test_pipeline_smoke.py` runs `fcc build` against them in a subprocess with `FCC_DATA_MODEL` redirecting artifacts to a temp dir. CI runs it with the rest of pytest.
 - **`config.SeasonModelConfig`** — validated config (known scoring mode, ≥1 season).
 - **`pipeline.BuildRun`** — owns the stage list and shared context for one run; `run_build()` is a thin wrapper.
 - The numeric core (`stats`, `scores`, `weights`, `profiles`, `projections`) stays plain functions over dicts so Node parity is exact. Adding a field means updating the model in `artifact_schemas.py`; unknown keys fail loudly.

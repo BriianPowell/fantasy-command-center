@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from fcc_model.row_schemas import (
+    AdvancedPlayerRow,
+    HistoricalPlayerSeason,
+    IngestRowError,
+)
+
 from .csv import parse_player_field, to_number
 
 CORE_STAT_KEYS = frozenset(
@@ -23,6 +29,18 @@ CORE_STAT_KEYS = frozenset(
     }
 )
 IDENTITY_KEYS = frozenset({"games", "fantasyPoints", "fantasyPointsPerGame"})
+
+
+def _validated(model, record: dict[str, Any], *, season: str, position: str, line: int):
+    """Check a parsed row against its contract; return the original dict."""
+    try:
+        model.model_validate(record)
+    except ValueError as error:
+        raise IngestRowError(
+            f"{season} {position} row {line}: {record.get('playerName')!r} "
+            f"failed validation: {error}"
+        ) from error
+    return record
 
 
 def parse_statistics_rows(
@@ -77,7 +95,15 @@ def parse_statistics_rows(
                 extras[key] = value
         if extras:
             record["stats"] = extras
-        records.append(record)
+        records.append(
+            _validated(
+                HistoricalPlayerSeason,
+                record,
+                season=season,
+                position=position,
+                line=i + 1,
+            )
+        )
     return records
 
 
@@ -107,5 +133,13 @@ def parse_advanced_rows(
             value = to_number(cells[index])
             if value is not None:
                 record[key] = value
-        records.append(record)
+        records.append(
+            _validated(
+                AdvancedPlayerRow,
+                record,
+                season=season,
+                position=position,
+                line=i + 1,
+            )
+        )
     return records
