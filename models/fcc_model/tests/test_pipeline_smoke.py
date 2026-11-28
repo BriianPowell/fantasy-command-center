@@ -153,3 +153,37 @@ def test_header_drift_fails_the_build_before_writing_artifacts(source, tmp_path)
     assert result.returncode != 0
     assert "validation error" in result.stderr
     assert not (model_dir / "historical_player_seasons.json").exists()
+
+
+def test_build_records_passing_gates_in_the_manifest(built: Path):
+    manifest = PipelineManifest.model_validate_json(
+        (built / "pipeline_manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest.gates
+    failed = [g.name for g in manifest.gates if not g.passed]
+    assert not failed, failed
+
+
+def test_gates_command_passes_on_a_good_build(built: Path):
+    result = _run(
+        built,
+        "gates",
+        "--seasons",
+        ",".join(SEASONS),
+        "--season",
+        SEASONS[-1],
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "FAIL" not in result.stdout
+
+
+def test_build_exits_nonzero_when_a_gate_fails(source, tmp_path):
+    # One season transition cannot cross-validate, so projections stay untrusted.
+    result = _run(tmp_path, *_build_args(source)[:5], "--seasons", "2024,2025")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "gates failed" in result.stderr
+    assert (tmp_path / "point_projections.json").is_file()
+    manifest = PipelineManifest.model_validate_json(
+        (tmp_path / "pipeline_manifest.json").read_text(encoding="utf-8")
+    )
+    assert any(not g.passed for g in manifest.gates)

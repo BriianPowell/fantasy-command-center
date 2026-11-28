@@ -16,6 +16,6 @@ FantasyPros CSVs → JSON under `data/model/` → promoted TS in `src/data/gener
 
 **Setup:** repo-root `pyproject.toml` + `uv sync --group dev` (see [notebooks/README.md](notebooks/README.md)).
 
-**Typical flow (today):** `data:check` → `data:import` → `data:profiles` → `data:scores` → `data:correlations` → `data:pipeline` → `data:promote` → `npm run build`.
+**Typical flow (today):** `data:check` → `data:import` → `data:profiles` → `data:scores` → `data:correlations` → `data:weights` → `data:projections` → `data:promote` → `npm run build`.
 
 **Full rebuild:** `npm run data:build` — see [PIPELINE.md](PIPELINE.md).

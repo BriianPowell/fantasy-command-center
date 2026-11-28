@@ -7,13 +7,8 @@ from typing import Any
 
 from .artifacts import PIPELINE_ARTIFACTS, seasons_aligned
 from .config import SeasonModelConfig
+from .io import load_json_artifact, load_production_scores
 from .paths import DATA_MODEL, GENERATED_TS
-
-
-def run_full_pipeline_for_config(config: SeasonModelConfig) -> None:
-    from .pipeline import run_full_pipeline
-
-    run_full_pipeline(config, scoring=config.scoring)
 
 
 @dataclass
@@ -24,16 +19,20 @@ class GateResult:
 
 
 def run_pipeline(config: SeasonModelConfig, *, dry_run: bool = False) -> list[str]:
-    """Run the Python model pipeline (`fcc pipeline`)."""
+    """Rebuild the model from cached ingest (`fcc build --skip-import`)."""
     line = (
-        f"fcc pipeline --seasons {config.npm_seasons_flag()} "
+        f"fcc build --skip-import --seasons {config.npm_seasons_flag()} "
         f"--season {config.target_season} --scoring {config.scoring}"
     )
     log = [line]
     if dry_run:
         return log
-    run_full_pipeline_for_config(config)
-    log.append("pipeline complete (scores → weights → projections)")
+    from .pipeline import BuildOptions, BuildRun
+
+    BuildRun(config, BuildOptions(skip_import=True)).run()
+    log.append(
+        "build complete (profiles → scores → correlations → weights → projections)"
+    )
     return log
 
 
@@ -136,6 +135,28 @@ def generated_export_gate() -> GateResult:
         ok,
         f"modelRankings={gen_rank.is_file()} modelProjections={gen_proj.is_file()}",
     )
+
+
+def evaluate_build_gates(
+    config: SeasonModelConfig, *, promoted: bool | None = None
+) -> list[GateResult]:
+    """Gate the artifacts currently on disk.
+
+    `promoted=None` auto-detects: promote gates run only if a match report exists.
+    """
+    _, scores_meta = load_production_scores()
+    projections = load_json_artifact("point_projections.json")
+    match_report: dict[str, Any] | None = None
+    if promoted is not False:
+        try:
+            match_report = load_json_artifact("app_promote_match_report.json")
+        except FileNotFoundError:
+            if promoted:
+                raise
+    results = evaluate_production_gates(config, scores_meta, projections, match_report)
+    if match_report is not None:
+        results.append(generated_export_gate())
+    return results
 
 
 def gates_summary(results: list[GateResult]) -> str:

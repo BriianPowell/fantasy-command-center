@@ -4,7 +4,7 @@ This document describes the **target** shape of the offline pipeline: ingest ven
 
 **Today:** `fcc build` / `npm run data:build` runs the full model chain and writes `pipeline_manifest.json`. `fcc promote` also writes `modelManifest.ts`. Optional flags: `--skip-import`, `--force-import`, `--precheck`, `--promote`.
 
-**Legacy:** `fcc pipeline` still runs scores → weights → projections only (no import/profiles/correlations). Granular `fcc` subcommands remain for debugging.
+**Gates:** `fcc build` finishes by evaluating the promotion gates (`runbook.evaluate_build_gates`), records them in `pipeline_manifest.json` and exits 1 if any fail. `fcc gates` re-checks the artifacts on disk without rebuilding. Granular `fcc` subcommands remain for debugging.
 
 Implementation tracking: treat this file as the spec; close related GitHub issues when each section is implemented and tested.
 
@@ -183,7 +183,7 @@ Failures should be non-zero exit with a short summary (notebook cells can call t
 Small, reviewable steps:
 
 1. **`fcc_model/pipeline_stages.py`** — pure stage functions (`stage_import`, `stage_profiles`, … `stage_promote`); logging in CLI only.
-2. **`run_build(config, *, promote, refresh_sleeper, …)`** — call stages in canonical order; extend beyond today’s `run_full_pipeline`.
+2. **`run_build(config, *, promote, refresh_sleeper, …)`** — call stages in canonical order.
 3. **`fcc build` + `npm run data:build`** — document as default; keep granular `data:*` scripts.
 4. **`write_pipeline_manifest()`** — after successful build.
 5. **Promote emits `modelManifest.ts`** — minimal fields for the app.

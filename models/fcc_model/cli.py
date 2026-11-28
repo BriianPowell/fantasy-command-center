@@ -17,11 +17,12 @@ from fcc_model.io import (
     load_production_scores,
     write_json_artifact,
 )
-from fcc_model.pipeline import run_build, run_full_pipeline
+from fcc_model.pipeline import run_build
 from fcc_model.pipeline_stages import PipelineError
 from fcc_model.profiles import build_team_profile_artifacts
 from fcc_model.projections import build_point_projections_from_scores
 from fcc_model.promote import promote_to_prod
+from fcc_model.runbook import evaluate_build_gates, gates_summary
 from fcc_model.scores import build_scores_from_historical
 from fcc_model.weights import build_production_weights_artifact
 
@@ -289,21 +290,24 @@ def cmd_build(args: argparse.Namespace) -> int:
             f"Promote: matched={ex.matched} ambiguous={ex.ambiguous} "
             f"unmatched={ex.unmatched}"
         )
+
+    print("\nGates:")
+    print(gates_summary(result["gates"]))
+    if not all(g.passed for g in result["gates"]):
+        print("Build wrote artifacts but one or more gates failed.", file=sys.stderr)
+        return 1
     return 0
 
 
-def cmd_pipeline(args: argparse.Namespace) -> int:
+def cmd_gates(args: argparse.Namespace) -> int:
     config = _config_from_args(args)
-    result = run_full_pipeline(
-        config,
-        scoring=config.scoring,
-        promote=args.promote,
-        refresh_sleeper=args.refresh_sleeper,
-    )
-    print("Artifacts:", result["paths"])
-    if args.promote and "promote" in result:
-        print("Promote:", result["promote"]["paths"])
-    return 0
+    try:
+        results = evaluate_build_gates(config)
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(gates_summary(results))
+    return 0 if all(g.passed for g in results) else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -388,14 +392,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_prom.add_argument("--refresh-sleeper", action="store_true")
     p_prom.set_defaults(func=cmd_promote)
 
-    p_pipe = sub.add_parser("pipeline", help="scores → weights → projections")
-    add_common(p_pipe)
-    p_pipe.add_argument(
-        "--scoring", default="standard", choices=["standard", "half_ppr", "ppr"]
+    p_gates = sub.add_parser(
+        "gates", help="Check artifacts on disk against the promotion gates"
     )
-    p_pipe.add_argument("--promote", action="store_true")
-    p_pipe.add_argument("--refresh-sleeper", action="store_true")
-    p_pipe.set_defaults(func=cmd_pipeline)
+    add_common(p_gates)
+    p_gates.set_defaults(func=cmd_gates)
 
     p_build = sub.add_parser(
         "build",

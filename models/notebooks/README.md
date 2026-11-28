@@ -43,7 +43,7 @@ CLI equivalent: `uv run fcc <command> …`
 | `data:projections`  | `projections`  | `point_projections.json`                                                |
 | `data:promote`      | `promote`      | `src/data/generated/*.ts`                                               |
 | `data:build`        | `build`        | full chain + `pipeline_manifest.json` (`--promote` optional)            |
-| `data:pipeline`     | `pipeline`     | scores + weights + projections only (`--promote` optional)              |
+| `data:gates`        | `gates`        | check artifacts on disk against the promotion gates (exit 1 on failure) |
 
 ## Notebooks
 

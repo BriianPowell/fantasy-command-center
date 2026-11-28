@@ -9,6 +9,7 @@ from .io import write_json_artifact
 from .schemas import (
     ArtifactRecord,
     ExportMeta,
+    GateRecord,
     IngestSource,
     PipelineManifest,
     StageResult,
@@ -43,6 +44,7 @@ def build_pipeline_manifest(
     stages: list[StageResult],
     promote: ExportMeta | None = None,
     ingest_source: IngestSource | None = None,
+    gates: list[GateRecord] | None = None,
 ) -> PipelineManifest:
     return PipelineManifest(
         generated_at=datetime.now(UTC).isoformat(),
@@ -58,6 +60,7 @@ def build_pipeline_manifest(
             else None
         ),
         export=promote,
+        gates=gates or [],
     )
 
 

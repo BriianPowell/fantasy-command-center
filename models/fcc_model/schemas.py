@@ -56,6 +56,12 @@ class ArtifactRecord(CamelModel):
     size_kb: float | None = None
 
 
+class GateRecord(CamelModel):
+    name: str
+    passed: bool
+    detail: str
+
+
 class PipelineManifest(CamelModel):
     generated_at: str
     export_schema_version: int
@@ -66,3 +72,4 @@ class PipelineManifest(CamelModel):
     stages: list[StageResult]
     artifacts: list[ArtifactRecord]
     export: ExportMeta | None = None
+    gates: list[GateRecord] = Field(default_factory=list)
