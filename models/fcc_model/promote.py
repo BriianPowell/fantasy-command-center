@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -257,6 +259,33 @@ def write_generated_ts(name: str, contents: str) -> Path:
     return path.relative_to(REPO_ROOT)
 
 
+class FormatError(RuntimeError):
+    """Generated TypeScript could not be formatted with the repo's prettier."""
+
+
+def format_generated_ts(paths: list[Path]) -> None:
+    """Format promoted files with the web plane's prettier config.
+
+    Generated files are committed and checked by `npm run format:check`, so promote
+    is not finished until they match the repo style. Needs `npm install` once.
+    """
+    npx = shutil.which("npx")
+    if npx is None:
+        raise FormatError(
+            "npx not found; install Node (see .nvmrc) and run `npm install` "
+            "so promote can format src/data/generated/."
+        )
+    result = subprocess.run(
+        [npx, "--no-install", "prettier", "--write", *(str(p) for p in paths)],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise FormatError(f"prettier failed:\n{result.stdout}{result.stderr}")
+
+
 def promote_to_prod(
     *,
     scores_artifact: dict[str, Any],
@@ -264,6 +293,7 @@ def promote_to_prod(
     season: str,
     refresh_sleeper: bool = False,
     write_match_report: bool = True,
+    format_output: bool = True,
 ) -> dict[str, Any]:
     """Write match report + src/data/generated/*.ts.
 
@@ -308,6 +338,12 @@ def promote_to_prod(
             unmatched=unmatched,
         ),
     )
+
+    if format_output:
+        format_generated_ts(
+            [REPO_ROOT / p for p in (ranking_path, projection_path, notes_path)]
+            + [REPO_ROOT / manifest_path]
+        )
 
     return {
         **built,
