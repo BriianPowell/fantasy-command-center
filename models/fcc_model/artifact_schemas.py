@@ -19,13 +19,17 @@ from pydantic.alias_generators import to_camel
 class _Strict(BaseModel):
     """camelCase keys, unknown keys rejected."""
 
-    model_config = ConfigDict(extra="forbid", alias_generator=to_camel, populate_by_name=True)
+    model_config = ConfigDict(
+        extra="forbid", alias_generator=to_camel, populate_by_name=True
+    )
 
 
 class _Open(BaseModel):
     """camelCase keys, unknown keys tolerated (variable per-source stat columns)."""
 
-    model_config = ConfigDict(extra="allow", alias_generator=to_camel, populate_by_name=True)
+    model_config = ConfigDict(
+        extra="allow", alias_generator=to_camel, populate_by_name=True
+    )
 
 
 # --- shared -----------------------------------------------------------------
@@ -318,14 +322,19 @@ class ArtifactValidationError(ValueError):
 
 
 def validate_artifact(name: str, payload: dict[str, Any]) -> BaseModel | None:
-    """Validate `payload` against the contract for `name` (no-op for unregistered names)."""
+    """Validate `payload` against the contract for `name`.
+
+    No-op for unregistered names.
+    """
     model = ARTIFACT_MODELS.get(name)
     if model is None:
         return None
     try:
         return model.model_validate(payload)
     except Exception as error:  # pydantic.ValidationError
-        raise ArtifactValidationError(f"{name} failed schema validation:\n{error}") from error
+        raise ArtifactValidationError(
+            f"{name} failed schema validation:\n{error}"
+        ) from error
 
 
 __all__ = [

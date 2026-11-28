@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import pandas as pd
@@ -16,7 +16,9 @@ def _metric_value(spec_entry: dict[str, Any], row: dict[str, Any]) -> float:
     return float(spec_entry["value"](row))
 
 
-def score_cohort(records: list[dict[str, Any]], spec: dict[str, Any]) -> list[dict[str, Any]]:
+def score_cohort(
+    records: list[dict[str, Any]], spec: dict[str, Any]
+) -> list[dict[str, Any]]:
     min_games = spec["minGames"]
     qualified = [r for r in records if (r.get("games") or 0) >= min_games]
     entries = list(spec["metrics"].items())
@@ -104,7 +106,9 @@ def weights_metadata() -> dict[str, Any]:
     return {
         position: {
             "minGames": spec["minGames"],
-            "metrics": {name: metric["weight"] for name, metric in spec["metrics"].items()},
+            "metrics": {
+                name: metric["weight"] for name, metric in spec["metrics"].items()
+            },
         }
         for position, spec in POSITION_SPECS.items()
     }
@@ -123,7 +127,7 @@ def build_scores_artifact(
     use_rules = rules if scoring != "standard" else None
     scores = build_production_scores(players, scoring_rules=use_rules)
     qualified = [s for s in scores if s.get("qualified")]
-    stamp = generated_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    stamp = generated_at or datetime.now(UTC).isoformat().replace("+00:00", "Z")
     label = SCORING_LABELS.get(scoring, scoring)
     return {
         "generatedAt": stamp,

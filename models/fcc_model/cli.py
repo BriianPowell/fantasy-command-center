@@ -7,14 +7,19 @@ import argparse
 import sys
 
 from fcc_model.config import SeasonModelConfig
-from fcc_model.fetch_fantasypros import run_fetch
 from fcc_model.correlations import MIN_OBSERVATIONS, build_correlations
+from fcc_model.fetch_fantasypros import run_fetch
 from fcc_model.ingest.pipeline_data import load_model_season_data
 from fcc_model.ingest.run import run_check, run_import
-from fcc_model.io import load_historical_players, load_production_scores, load_json_artifact, write_json_artifact
-from fcc_model.profiles import build_team_profile_artifacts
-from fcc_model.pipeline import run_build, run_full_pipeline, run_python_model
+from fcc_model.io import (
+    load_historical_players,
+    load_json_artifact,
+    load_production_scores,
+    write_json_artifact,
+)
+from fcc_model.pipeline import run_build, run_full_pipeline
 from fcc_model.pipeline_stages import PipelineError
+from fcc_model.profiles import build_team_profile_artifacts
 from fcc_model.projections import build_point_projections_from_scores
 from fcc_model.promote import promote_to_prod
 from fcc_model.scores import build_scores_from_historical
@@ -78,7 +83,10 @@ def cmd_profiles(args: argparse.Namespace) -> int:
     )
     print(f"Source: {data['root']}  ({data['origin']})\n")
     for error in data["errors"]:
-        print(f"  ERROR {error['season']} {error['id']}: {error['message']}", file=sys.stderr)
+        print(
+            f"  ERROR {error['season']} {error['id']}: {error['message']}",
+            file=sys.stderr,
+        )
     if data["errorCount"] > 0:
         print(
             f"\n{data['errorCount']} validation error(s). Run `fcc check` for detail.",
@@ -136,7 +144,10 @@ def cmd_correlations(args: argparse.Namespace) -> int:
     )
     print(f"Source: {data['root']}  ({data['origin']})\n")
     for error in data["errors"]:
-        print(f"  ERROR {error['season']} {error['id']}: {error['message']}", file=sys.stderr)
+        print(
+            f"  ERROR {error['season']} {error['id']}: {error['message']}",
+            file=sys.stderr,
+        )
     if data["errorCount"] > 0:
         print(
             f"\n{data['errorCount']} validation error(s). Run `fcc check` for detail.",
@@ -148,12 +159,15 @@ def cmd_correlations(args: argparse.Namespace) -> int:
         scores_artifact = load_json_artifact("player_production_scores.json")
     except FileNotFoundError:
         print(
-            "Missing player_production_scores.json — run `fcc scores` for this season window first.",
+            "Missing player_production_scores.json — "
+            "run `fcc scores` for this season window first.",
             file=sys.stderr,
         )
         return 1
 
-    missing = [s for s in data["seasons"] if s not in (scores_artifact.get("seasons") or [])]
+    missing = [
+        s for s in data["seasons"] if s not in (scores_artifact.get("seasons") or [])
+    ]
     if missing:
         print(
             f"player_production_scores.json is missing seasons: {', '.join(missing)}. "
@@ -195,7 +209,9 @@ def cmd_correlations(args: argparse.Namespace) -> int:
 def cmd_scores(args: argparse.Namespace) -> int:
     config = _config_from_args(args)
     players_df, _ = load_historical_players()
-    blob = build_scores_from_historical(players_df, config.seasons, scoring=config.scoring)
+    blob = build_scores_from_historical(
+        players_df, config.seasons, scoring=config.scoring
+    )
     path = write_json_artifact("player_production_scores.json", blob)
     print(f"Wrote {path} ({blob['scoredCount']} scored)")
     return 0
@@ -309,18 +325,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_fetch.set_defaults(func=cmd_fetch)
 
     p_check = sub.add_parser("check", help="Validate FantasyPros CSVs before import")
-    p_check.add_argument("--seasons", help="Comma-separated (default: all under source)")
-    p_check.add_argument("--source", help="FantasyPros data root (FANTASYPROS_DATA_DIR)")
+    p_check.add_argument(
+        "--seasons", help="Comma-separated (default: all under source)"
+    )
+    p_check.add_argument(
+        "--source", help="FantasyPros data root (FANTASYPROS_DATA_DIR)"
+    )
     p_check.set_defaults(func=cmd_check)
 
-    p_import = sub.add_parser("import", help="historical_player_seasons.json + manifest")
-    p_import.add_argument("--seasons", help="Comma-separated (default: all under source)")
+    p_import = sub.add_parser(
+        "import", help="historical_player_seasons.json + manifest"
+    )
+    p_import.add_argument(
+        "--seasons", help="Comma-separated (default: all under source)"
+    )
     p_import.add_argument("--source", help="FantasyPros data root")
-    p_import.add_argument("--force", action="store_true", help="Import despite validation errors")
+    p_import.add_argument(
+        "--force", action="store_true", help="Import despite validation errors"
+    )
     p_import.set_defaults(func=cmd_import)
 
-    p_profiles = sub.add_parser("profiles", help="team O-line / D-line profile artifacts")
-    p_profiles.add_argument("--seasons", help="Comma-separated (default: imported seasons)")
+    p_profiles = sub.add_parser(
+        "profiles", help="team O-line / D-line profile artifacts"
+    )
+    p_profiles.add_argument(
+        "--seasons", help="Comma-separated (default: imported seasons)"
+    )
     p_profiles.add_argument("--source", help="FantasyPros data root")
     p_profiles.set_defaults(func=cmd_profiles)
 
@@ -330,16 +360,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_corr.set_defaults(func=cmd_correlations)
 
     def add_common(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--seasons", required=True, help="Comma-separated, e.g. 2021,2022,2025")
+        p.add_argument(
+            "--seasons", required=True, help="Comma-separated, e.g. 2021,2022,2025"
+        )
         p.add_argument("--season", help="Target season (default: last in --seasons)")
         p.add_argument("--source", help="FantasyPros data root (FANTASYPROS_DATA_DIR)")
 
     p_scores = sub.add_parser("scores", help="Build player_production_scores.json")
     add_common(p_scores)
-    p_scores.add_argument("--scoring", default="standard", choices=["standard", "half_ppr", "ppr"])
+    p_scores.add_argument(
+        "--scoring", default="standard", choices=["standard", "half_ppr", "ppr"]
+    )
     p_scores.set_defaults(func=cmd_scores)
 
-    p_weights = sub.add_parser("weights", help="Build production_weight_validation.json")
+    p_weights = sub.add_parser(
+        "weights", help="Build production_weight_validation.json"
+    )
     add_common(p_weights)
     p_weights.set_defaults(func=cmd_weights)
 
@@ -354,18 +390,27 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_pipe = sub.add_parser("pipeline", help="scores → weights → projections")
     add_common(p_pipe)
-    p_pipe.add_argument("--scoring", default="standard", choices=["standard", "half_ppr", "ppr"])
+    p_pipe.add_argument(
+        "--scoring", default="standard", choices=["standard", "half_ppr", "ppr"]
+    )
     p_pipe.add_argument("--promote", action="store_true")
     p_pipe.add_argument("--refresh-sleeper", action="store_true")
     p_pipe.set_defaults(func=cmd_pipeline)
 
     p_build = sub.add_parser(
         "build",
-        help="import → profiles → scores → correlations → weights → projections → [promote]",
+        help=(
+            "import → profiles → scores → correlations → weights → projections "
+            "→ [promote]"
+        ),
     )
     add_common(p_build)
-    p_build.add_argument("--scoring", default="standard", choices=["standard", "half_ppr", "ppr"])
-    p_build.add_argument("--promote", action="store_true", help="Write src/data/generated/*.ts")
+    p_build.add_argument(
+        "--scoring", default="standard", choices=["standard", "half_ppr", "ppr"]
+    )
+    p_build.add_argument(
+        "--promote", action="store_true", help="Write src/data/generated/*.ts"
+    )
     p_build.add_argument("--refresh-sleeper", action="store_true")
     p_build.add_argument(
         "--skip-import",

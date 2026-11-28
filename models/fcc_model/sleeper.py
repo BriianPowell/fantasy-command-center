@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .paths import DATA_RAW, REPO_ROOT
-
 from .names import name_match_keys, vendor_name_lookup_keys
+from .paths import DATA_RAW, REPO_ROOT
 
 SLEEPER_PLAYERS_URL = "https://api.sleeper.app/v1/players/nfl"
 CACHE_PATH = DATA_RAW / "sleeper" / "players-nfl.json"
@@ -77,7 +76,7 @@ def resolve_sleeper_players(*, refresh: bool = False) -> dict[str, Any]:
             }
 
     players = fetch_sleeper_players()
-    cached_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    cached_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
     CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
     CACHE_PATH.write_text(
         f"{json.dumps({'cachedAt': cached_at, 'players': players}, indent=2)}\n",
@@ -115,7 +114,9 @@ def match_sleeper_player(
 
     if team:
         team_upper = team.upper()
-        team_matches = [p for p in candidates if (p.get("team") or "").upper() == team_upper]
+        team_matches = [
+            p for p in candidates if (p.get("team") or "").upper() == team_upper
+        ]
         if len(team_matches) == 1:
             return {
                 "status": "matched",

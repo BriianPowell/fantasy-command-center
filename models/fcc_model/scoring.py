@@ -79,6 +79,10 @@ def apply_scoring_rules(
         fantasy_points = round1(float(record.get("fantasyPoints") or 0) + delta, 1)
         games = int(record.get("games") or 0)
         fppg = round1(fantasy_points / games, 1) if games > 0 else 0.0
-        updated = {**record, "fantasyPoints": fantasy_points, "fantasyPointsPerGame": fppg}
+        updated = {
+            **record,
+            "fantasyPoints": fantasy_points,
+            "fantasyPointsPerGame": fppg,
+        }
         out.append(updated)
     return out

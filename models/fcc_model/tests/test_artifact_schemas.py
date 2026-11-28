@@ -5,7 +5,11 @@ import pytest
 from fcc_model import io as fcc_io
 from fcc_model.artifact_schemas import ArtifactValidationError, validate_artifact
 
-SOURCE = {"source": "fantasypros", "importedAt": "2026-01-01T00:00:00Z", "version": "v1"}
+SOURCE = {
+    "source": "fantasypros",
+    "importedAt": "2026-01-01T00:00:00Z",
+    "version": "v1",
+}
 
 
 def _scores(**row_overrides):
@@ -41,7 +45,9 @@ def test_valid_scores_artifact_passes():
 
 def test_wrong_type_is_reported_with_field_path():
     with pytest.raises(ArtifactValidationError, match="positionRank|position_rank"):
-        validate_artifact("player_production_scores.json", _scores(positionRank="first"))
+        validate_artifact(
+            "player_production_scores.json", _scores(positionRank="first")
+        )
 
 
 def test_unknown_key_is_rejected():

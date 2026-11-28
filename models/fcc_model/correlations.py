@@ -34,7 +34,9 @@ def _leaders_by_team(
         if not team:
             continue
         current = leaders.get(team)
-        if not current or score.get("fantasyPoints", 0) > current.get("fantasyPoints", 0):
+        if not current or score.get("fantasyPoints", 0) > current.get(
+            "fantasyPoints", 0
+        ):
             leaders[team] = score
     return leaders
 
@@ -99,9 +101,7 @@ def _hold_out_season(
     mae = mean_absolute_error(actual, predicted)
     baseline_mae = mean_absolute_error(actual, [train_mean] * len(actual))
     improvement = (
-        0.0
-        if baseline_mae == 0
-        else rnd((baseline_mae - mae) / baseline_mae * 100, 1)
+        0.0 if baseline_mae == 0 else rnd((baseline_mae - mae) / baseline_mae * 100, 1)
     )
     return {
         "testSeason": test_season,
@@ -125,7 +125,9 @@ def _analyze(pairs: list[dict[str, Any]], seasons: list[str]) -> dict[str, Any]:
                 "season": season,
                 "n": len(season_pairs),
                 "r": rnd(
-                    pearson([p["x"] for p in season_pairs], [p["y"] for p in season_pairs]),
+                    pearson(
+                        [p["x"] for p in season_pairs], [p["y"] for p in season_pairs]
+                    ),
                     3,
                 ),
             }
@@ -208,7 +210,8 @@ def build_correlations(
         "passProtectionToQb": {
             "description": "team pass-protection score -> lead QB production score",
             "caveat": (
-                "the pass-protection proxy is derived from QB pressure data, so a quick-release "
+                "the pass-protection proxy is derived from QB pressure data, so a "
+                "quick-release "
                 "passer flatters his own line; treat this as an upper bound"
             ),
             **_analyze(
@@ -262,12 +265,17 @@ def build_correlations(
             ),
         },
         "qbToWr": {
-            "description": "lead QB production score -> every qualified WR production score",
+            "description": (
+                "lead QB production score -> every qualified WR production score"
+            ),
             "caveat": (
-                "includes WR3s and depth pieces, whose usage is driven more by role than by passer"
+                "includes WR3s and depth pieces, whose usage is driven more by role "
+                "than by passer"
             ),
             **_analyze(
-                _collect_pairs(**shared, driver=from_lead_qb, position="WR", lead=False),
+                _collect_pairs(
+                    **shared, driver=from_lead_qb, position="WR", lead=False
+                ),
                 seasons,
             ),
         },
@@ -284,9 +292,13 @@ def build_correlations(
             ),
         },
         "qbToTe": {
-            "description": "lead QB production score -> every qualified TE production score",
+            "description": (
+                "lead QB production score -> every qualified TE production score"
+            ),
             **_analyze(
-                _collect_pairs(**shared, driver=from_lead_qb, position="TE", lead=False),
+                _collect_pairs(
+                    **shared, driver=from_lead_qb, position="TE", lead=False
+                ),
                 seasons,
             ),
         },

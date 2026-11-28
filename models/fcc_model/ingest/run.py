@@ -56,7 +56,8 @@ def run_check(*, source_arg: str | None, seasons: list[str] | None) -> int:
             summary = summarize_check(file)
             optional = (
                 " (optional)"
-                if summary.get("required") is False and summary.get("status") == "missing"
+                if summary.get("required") is False
+                and summary.get("status") == "missing"
                 else ""
             )
             online = " [online-only until read]" if summary.get("onlineOnly") else ""
@@ -67,7 +68,8 @@ def run_check(*, source_arg: str | None, seasons: list[str] | None) -> int:
         print()
 
     print(
-        f"Checked {len(selected)} season(s): {total_warnings} warning(s), {total_errors} error(s)."
+        f"Checked {len(selected)} season(s): {total_warnings} warning(s), "
+        f"{total_errors} error(s)."
     )
     if total_errors > 0:
         print("Fix errors before importing.", file=sys.stderr)
@@ -75,7 +77,9 @@ def run_check(*, source_arg: str | None, seasons: list[str] | None) -> int:
     return 0
 
 
-def run_import(*, source_arg: str | None, seasons: list[str] | None, force: bool) -> int:
+def run_import(
+    *, source_arg: str | None, seasons: list[str] | None, force: bool
+) -> int:
     try:
         data = load_season_data(source_arg=source_arg, seasons=seasons)
     except SourceResolutionError as error:
@@ -100,9 +104,15 @@ def run_import(*, source_arg: str | None, seasons: list[str] | None, force: bool
         return 1
 
     paths = write_import_artifacts(data)
-    print(f"\nWrote {paths['historical_player_seasons.json']} ({len(data['players'])} records)")
+    print(
+        f"\nWrote {paths['historical_player_seasons.json']} "
+        f"({len(data['players'])} records)"
+    )
     print(f"Wrote {paths['ingest_manifest.json']}")
-    print(f"Wrote {paths['advanced_player_rows.json']} ({len(data['advanced'])} advanced rows)")
+    print(
+        f"Wrote {paths['advanced_player_rows.json']} "
+        f"({len(data['advanced'])} advanced rows)"
+    )
     return 0
 
 

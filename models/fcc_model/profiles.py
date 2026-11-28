@@ -7,9 +7,9 @@ from typing import Any
 
 from .stats import (
     fmt_num,
-    naive_sum,
     inverted_percentile_scores,
     mean,
+    naive_sum,
     percentile_scores,
     ranks_descending,
     rnd,
@@ -35,7 +35,9 @@ def _tier_for(rank: int) -> str:
     return "poor"
 
 
-def _group_by(records: list[dict[str, Any]], key: str) -> dict[str, list[dict[str, Any]]]:
+def _group_by(
+    records: list[dict[str, Any]], key: str
+) -> dict[str, list[dict[str, Any]]]:
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for record in records:
         value = record.get(key)
@@ -94,13 +96,16 @@ def _percentile_with_minimum(
     return scores
 
 
-def _blend_available(components: dict[str, float | None], weights: dict[str, float]) -> float | None:
+def _blend_available(
+    components: dict[str, float | None], weights: dict[str, float]
+) -> float | None:
     available = [(k, w) for k, w in weights.items() if components.get(k) is not None]
     if not available:
         return None
     total_weight = naive_sum(w for _, w in available)
     return naive_sum(
-        components[k] * (w / total_weight) for k, w in available  # type: ignore[arg-type]
+        components[k] * (w / total_weight)
+        for k, w in available  # type: ignore[arg-type]
     )
 
 
@@ -111,11 +116,19 @@ def build_offensive_line_profiles(
     imported_at: str,
 ) -> list[dict[str, Any]]:
     qbs_by_team = _group_by(
-        [r for r in advanced if r.get("season") == season and r.get("position") == "QB"],
+        [
+            r
+            for r in advanced
+            if r.get("season") == season and r.get("position") == "QB"
+        ],
         "team",
     )
     rbs_by_team = _group_by(
-        [r for r in advanced if r.get("season") == season and r.get("position") == "RB"],
+        [
+            r
+            for r in advanced
+            if r.get("season") == season and r.get("position") == "RB"
+        ],
         "team",
     )
     teams = sorted(set(qbs_by_team) | set(rbs_by_team))
@@ -153,22 +166,28 @@ def build_offensive_line_profiles(
     profiles: list[dict[str, Any]] = []
     for i, row in enumerate(rows):
         notes = [
-            f"pass protection from {fmt_num(row['pressureRate'])}% pressure rate on {fmt_num(row['dropbacks'])} dropbacks",
-            f"run blocking from {fmt_num(row['yardsBeforeContactPerAttempt'])} yards before contact per attempt",
+            f"pass protection from {fmt_num(row['pressureRate'])}% pressure rate "
+            f"on {fmt_num(row['dropbacks'])} dropbacks",
+            f"run blocking from {fmt_num(row['yardsBeforeContactPerAttempt'])} "
+            "yards before contact per attempt",
         ]
         if not pass_eligible[i]:
             notes.append(
-                f"pass protection excluded from ranking: thin sample ({fmt_num(row['dropbacks'])} dropbacks)"
+                "pass protection excluded from ranking: thin sample "
+                f"({fmt_num(row['dropbacks'])} dropbacks)"
             )
         if not run_eligible[i]:
             notes.append(
-                f"run blocking excluded from ranking: thin sample ({fmt_num(row['rushAttempts'])} attempts)"
+                "run blocking excluded from ranking: thin sample "
+                f"({fmt_num(row['rushAttempts'])} attempts)"
             )
         profiles.append(
             {
                 "team": row["team"],
                 "season": season,
-                "normalizedScore": None if normalized[i] is None else rnd(normalized[i]),
+                "normalizedScore": None
+                if normalized[i] is None
+                else rnd(normalized[i]),
                 "passProtectionScore": (
                     None if pass_protection[i] is None else rnd(pass_protection[i])
                 ),
@@ -196,7 +215,9 @@ def build_defensive_line_profiles(
     imported_at: str,
 ) -> list[dict[str, Any]]:
     defenses = [
-        row for row in players if row.get("season") == season and row.get("position") == "DEF"
+        row
+        for row in players
+        if row.get("season") == season and row.get("position") == "DEF"
     ]
     rows = []
     for defense in defenses:
@@ -230,8 +251,11 @@ def build_defensive_line_profiles(
             "tier": _tier_for(ranks[i]),
             "inputs": row,
             "notes": [
-                f"pass rush from {fmt_num(row['sacks'])} sacks, takeaways from {fmt_num(row['takeaways'])} interceptions + fumble recoveries",
-                "no run-defense score: the FantasyPros DST export carries no yards-allowed columns",
+                f"pass rush from {fmt_num(row['sacks'])} sacks, "
+                f"takeaways from {fmt_num(row['takeaways'])} interceptions "
+                "+ fumble recoveries",
+                "no run-defense score: the FantasyPros DST export carries no "
+                "yards-allowed columns",
             ],
             "source": {
                 "source": "fantasypros",

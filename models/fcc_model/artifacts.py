@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from pathlib import Path
+from datetime import UTC, datetime
 from typing import Any
 
 from .paths import DATA_MODEL
@@ -41,9 +40,7 @@ def artifact_status(name: str) -> ArtifactStatus:
     if not path.is_file():
         return ArtifactStatus(name, False, None, None)
     stat = path.stat()
-    mtime = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime(
-        "%Y-%m-%d %H:%M UTC"
-    )
+    mtime = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M UTC")
     return ArtifactStatus(name, True, mtime, round(stat.st_size / 1024, 1))
 
 

@@ -7,7 +7,6 @@ from typing import Any
 import pandas as pd
 
 from .stats import (
-    LinearFit,
     linear_regression,
     mean,
     mean_absolute_error,
@@ -34,7 +33,11 @@ def _analyze_position(
         return {
             "n": 0,
             "fit": empty_fit,
-            "validation": {"cvImprovement": 0.0, "folds": [], "foldsBeatingBaseline": 0},
+            "validation": {
+                "cvImprovement": 0.0,
+                "folds": [],
+                "foldsBeatingBaseline": 0,
+            },
             "floorOffset": 0.0,
             "ceilingOffset": 0.0,
             "trusted": False,
@@ -72,9 +75,7 @@ def _analyze_position(
         mae = mean_absolute_error(actual, predicted)
         baseline_mae = mean_absolute_error(actual, baseline_predicted)
         improvement = (
-            0.0
-            if baseline_mae == 0
-            else ((baseline_mae - mae) / baseline_mae) * 100
+            0.0 if baseline_mae == 0 else ((baseline_mae - mae) / baseline_mae) * 100
         )
         folds.append(
             {
@@ -108,9 +109,7 @@ def _analyze_position(
             "foldsBeatingBaseline": folds_beating,
         },
         "floorOffset": round1(quantile(out_of_fold_residuals, FLOOR_QUANTILE), 1),
-        "ceilingOffset": round1(
-            quantile(out_of_fold_residuals, CEILING_QUANTILE), 1
-        ),
+        "ceilingOffset": round1(quantile(out_of_fold_residuals, CEILING_QUANTILE), 1),
         "trusted": trusted,
     }
 
@@ -151,9 +150,7 @@ def _project_latest_season(
             }
         )
 
-    projections.sort(
-        key=lambda row: row["projectedFantasyPointsPerGame"], reverse=True
-    )
+    projections.sort(key=lambda row: row["projectedFantasyPointsPerGame"], reverse=True)
     return projections
 
 

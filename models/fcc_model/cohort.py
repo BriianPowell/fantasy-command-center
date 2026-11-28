@@ -26,7 +26,10 @@ def build_model_cohort(
     sleeper_index: dict[str, list[dict[str, Any]]] | None = None,
     scores_artifact: dict[str, Any] | None = None,
 ) -> pd.DataFrame:
-    """One row per qualified vendor player with scores, projections, global/position rank."""
+    """One row per qualified vendor player.
+
+    Carries scores, projections, and global/position rank.
+    """
     cohort = scores[
         (scores["season"] == season) & (scores["qualified"] == True)  # noqa: E712
     ].copy()
@@ -52,9 +55,11 @@ def build_model_cohort(
     cohort["tier"] = cohort["positionRank"].apply(
         lambda r: None if pd.isna(r) or r < 1 else int((r - 1) // 12 + 1)
     )
-    cohort["sortPoints"] = cohort["projectedPoints"].fillna(
-        cohort["fantasyPointsPerGame"].fillna(0) * 17
-    ).map(lambda v: round1(float(v), 1))
+    cohort["sortPoints"] = (
+        cohort["projectedPoints"]
+        .fillna(cohort["fantasyPointsPerGame"].fillna(0) * 17)
+        .map(lambda v: round1(float(v), 1))
+    )
 
     cohort = cohort.sort_values("sortPoints", ascending=False).reset_index(drop=True)
     cohort["modelRank"] = range(1, len(cohort) + 1)

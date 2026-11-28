@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from .parse import parse_advanced_rows, parse_statistics_rows
@@ -21,19 +21,16 @@ def load_season_data(
     seasons: list[str] | None = None,
     imported_at: str | None = None,
 ) -> dict[str, Any]:
-    stamp = imported_at or datetime.now(timezone.utc).isoformat()
+    stamp = imported_at or datetime.now(UTC).isoformat()
     root, origin = resolve_source_root(source_arg=source_arg)
 
     available = list_seasons(root)
-    selected = (
-        [s for s in available if s in seasons]
-        if seasons
-        else available
-    )
+    selected = [s for s in available if s in seasons] if seasons else available
     if not selected:
         if seasons:
             raise NoSeasonsError(
-                f"None of the requested seasons exist. Available: {', '.join(available) or '(none)'}"
+                "None of the requested seasons exist. "
+                f"Available: {', '.join(available) or '(none)'}"
             )
         raise NoSeasonsError(f"No <season> subfolders found in {root}.")
 

@@ -8,7 +8,12 @@ from typing import Any
 import pandas as pd
 
 from .config import SeasonModelConfig
-from .io import load_json_artifact, load_historical_players, load_production_scores, write_json_artifact
+from .io import (
+    load_historical_players,
+    load_json_artifact,
+    load_production_scores,
+    write_json_artifact,
+)
 from .manifest import build_pipeline_manifest, write_pipeline_manifest
 from .pipeline_stages import (
     PipelineError,
@@ -43,7 +48,10 @@ def run_full_pipeline(
     promote: bool = False,
     refresh_sleeper: bool = False,
 ) -> dict[str, Any]:
-    """Requires `historical_player_seasons.json` from `fcc import` (and upstream artifacts for gates)."""
+    """Requires `historical_player_seasons.json` from `fcc import`.
+
+    Gates also need the upstream artifacts.
+    """
     players_df, hist_meta = load_historical_players()
     seasons = config.seasons
     generated_at = hist_meta.get("generatedAt")
@@ -161,7 +169,8 @@ class BuildRun:
             ingest = load_json_artifact("ingest_manifest.json")
         except FileNotFoundError as error:
             raise PipelineError(
-                "Missing ingest artifacts — run without --skip-import or run `fcc import` first."
+                "Missing ingest artifacts — run without --skip-import "
+                "or run `fcc import` first."
             ) from error
         raw_source = ingest.get("source")
         self.ingest_source = (
@@ -242,7 +251,10 @@ def run_build(
     promote: bool = False,
     refresh_sleeper: bool = False,
 ) -> dict[str, Any]:
-    """Full chain: import → profiles → scores → correlations → weights → projections → [promote]."""
+    """Full chain, in order.
+
+    import → profiles → scores → correlations → weights → projections → [promote].
+    """
     if scoring is not None and scoring != config.scoring:
         config = config.model_copy(update={"scoring": scoring})
     options = BuildOptions(

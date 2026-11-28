@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 Row = dict[str, Any]
 MetricValue = Callable[[Row], float]
@@ -62,7 +63,10 @@ WR_METRICS: dict[str, dict[str, Any]] = {
         "weight": 0,
         "value": per_game("receivingTouchdowns"),
     },
-    "targetShare": {"weight": 0.008, "value": lambda r: float(r.get("targetShare") or 0)},
+    "targetShare": {
+        "weight": 0.008,
+        "value": lambda r: float(r.get("targetShare") or 0),
+    },
 }
 
 # Hand-tuned metric weights (re-validate with data:weights before changing).

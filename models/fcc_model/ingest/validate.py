@@ -19,7 +19,9 @@ def _level_for(status: str, required: bool) -> str:
     return "error"
 
 
-def check_report_file(root: Path, season: str, report: dict[str, Any]) -> dict[str, Any]:
+def check_report_file(
+    root: Path, season: str, report: dict[str, Any]
+) -> dict[str, Any]:
     file_name = file_name_for(report)
     file_path = root / season / file_name
     base = {
@@ -40,7 +42,12 @@ def check_report_file(root: Path, season: str, report: dict[str, Any]) -> dict[s
 
     stats = file_path.stat()
     if stats.st_size == 0:
-        return {**base, "status": "empty", "level": "error", "message": "file is 0 bytes"}
+        return {
+            **base,
+            "status": "empty",
+            "level": "error",
+            "message": "file is 0 bytes",
+        }
 
     online_only = stats.st_blocks == 0
 
@@ -48,7 +55,8 @@ def check_report_file(root: Path, season: str, report: dict[str, Any]) -> dict[s
         rows = parse_csv_rows(file_path.read_text(encoding="utf-8"))
     except OSError as error:
         msg = (
-            f"could not read (file is online-only in Nextcloud; open the folder to download it): {error}"
+            "could not read (file is online-only in Nextcloud; "
+            f"open the folder to download it): {error}"
             if online_only
             else f"could not read: {error}"
         )
@@ -82,7 +90,8 @@ def check_report_file(root: Path, season: str, report: dict[str, Any]) -> dict[s
         "rowCount": row_count,
         "onlineOnly": online_only,
         "message": (
-            f"{row_count} rows is outside the expected {row_bounds['min']}-{row_bounds['max']}"
+            f"{row_count} rows is outside the expected "
+            f"{row_bounds['min']}-{row_bounds['max']}"
             if out_of_range
             else f"{row_count} rows, schema {header_match['version']}"
         ),

@@ -18,8 +18,17 @@ def stubbed(monkeypatch):
 
         return run
 
-    monkeypatch.setattr(pipeline, "stage_import", lambda c, force: (StageResult(name="import"), IngestSource(root="/r", origin="env")))
-    monkeypatch.setattr(pipeline, "stage_load_context", lambda c: {"seasons": c.seasons})
+    monkeypatch.setattr(
+        pipeline,
+        "stage_import",
+        lambda c, force: (
+            StageResult(name="import"),
+            IngestSource(root="/r", origin="env"),
+        ),
+    )
+    monkeypatch.setattr(
+        pipeline, "stage_load_context", lambda c: {"seasons": c.seasons}
+    )
     for name in ("profiles", "scores", "correlations", "weights", "projections"):
         monkeypatch.setattr(pipeline, f"stage_{name}", stage(name))
     monkeypatch.setattr(
@@ -27,10 +36,16 @@ def stubbed(monkeypatch):
         "stage_promote",
         lambda c, refresh_sleeper: (
             StageResult(name="promote"),
-            ExportMeta(target_season=c.target_season, matched=1, ambiguous=0, unmatched=0),
+            ExportMeta(
+                target_season=c.target_season, matched=1, ambiguous=0, unmatched=0
+            ),
         ),
     )
-    monkeypatch.setattr(pipeline, "write_pipeline_manifest", lambda m: "data/model/pipeline_manifest.json")
+    monkeypatch.setattr(
+        pipeline,
+        "write_pipeline_manifest",
+        lambda m: "data/model/pipeline_manifest.json",
+    )
     return calls
 
 
@@ -41,7 +56,13 @@ def _config():
 def test_build_runs_stages_in_order(stubbed):
     result = BuildRun(_config(), BuildOptions(promote=True)).run()
     assert [s.name for s in result["stages"]] == [
-        "import", "profiles", "scores", "correlations", "weights", "projections", "promote",
+        "import",
+        "profiles",
+        "scores",
+        "correlations",
+        "weights",
+        "projections",
+        "promote",
     ]
     assert result["export"].matched == 1
     assert result["manifest"].ingest_source.root == "/r"

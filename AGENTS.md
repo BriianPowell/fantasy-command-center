@@ -12,9 +12,11 @@ npm run test
 npm run build
 ```
 
-Same sequence as `.github/workflows/deploy-pages.yml` on `main`. Model changes: `uv run pytest models/fcc_model/tests/ -q`. App tests: `npm run test` (Vitest, `src/` only).
+Same sequence as `.github/workflows/deploy-pages.yml` on `main`. Model changes: `npm run lint:py`, `npm run format:py:check`, and `uv run pytest models/fcc_model/tests/ -q`. App tests: `npm run test` (Vitest, `src/` only).
 
 Optional before commit: `npm run format:check`
+
+Git hooks live in `.husky/` (not `.git/hooks`): `pre-commit` runs lint-staged (eslint/prettier for the web plane, `ruff check --fix` + `ruff format` for staged `models/**/*.py`) + `npm run test`, plus `uv run pytest models/fcc_model/tests/ -q` when model files are staged; `post-commit`/`post-checkout`/`post-merge` refresh the graphify graph in the background. Do not run `graphify hook install` (Husky owns `core.hooksPath`).
 
 After changing `models/fcc_model/`: `uv run pytest models/fcc_model/tests/ -q` (from repo root).
 

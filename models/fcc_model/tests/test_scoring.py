@@ -1,5 +1,5 @@
-from fcc_model.scoring import PPR_RULES, STANDARD_RULES
 from fcc_model.scores import build_production_scores
+from fcc_model.scoring import PPR_RULES, STANDARD_RULES
 
 
 def _by_name(rows):
@@ -45,7 +45,9 @@ def test_ppr_splits_backfield_with_same_standard_fpts():
         build_production_scores([receiver, grinder], scoring_rules=PPR_RULES)
     )
     assert ppr["Receiver Back"]["fantasyPoints"] > ppr["Grinder Back"]["fantasyPoints"]
-    assert ppr["Receiver Back"]["productionScore"] > ppr["Grinder Back"]["productionScore"]
+    assert (
+        ppr["Receiver Back"]["productionScore"] > ppr["Grinder Back"]["productionScore"]
+    )
 
 
 def test_kicker_unchanged_under_ppr_rules():

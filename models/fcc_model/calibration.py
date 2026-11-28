@@ -53,8 +53,7 @@ def plot_calibration_grid(
             pairs["fppgNext"].tolist(),
         )
         ax.set_title(
-            f"{pos} n={len(pairs)}  "
-            f"slope={round1(slope, 3)}  r²={round1(fit.r2, 3)}"
+            f"{pos} n={len(pairs)}  slope={round1(slope, 3)}  r²={round1(fit.r2, 3)}"
         )
         ax.set_xlabel("productionScore (season N)")
         ax.set_ylabel("FPPG (season N+1)")

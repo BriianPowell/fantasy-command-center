@@ -3,9 +3,8 @@
 from fcc_model.config import SeasonModelConfig
 from fcc_model.runbook import (
     GateResult,
-    evaluate_artifact_gates,
-    evaluate_promote_gates,
     evaluate_production_gates,
+    evaluate_promote_gates,
     gates_summary,
 )
 
@@ -50,7 +49,8 @@ def test_promote_gates_season_and_unmatched():
 
 def test_production_gates_without_match_report_skips_promote_checks():
     config = _config()
-    # Artifact gate for missing files will fail in CI without data — only test promote slice
+    # Artifact gate for missing files fails in CI without data;
+    # only test the promote slice.
     report = {"season": "2025", "unmatched": 0}
     combined = evaluate_production_gates(config, _scores_meta(), _projections(), report)
     assert any(g.name == "promote_unmatched_within_budget" for g in combined)

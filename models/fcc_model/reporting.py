@@ -13,7 +13,9 @@ from .runbook import GateResult
 def match_report_frame(match_report: dict[str, Any]) -> pd.DataFrame:
     entries = match_report.get("entries") or []
     if not entries:
-        return pd.DataFrame(columns=["position", "playerName", "team", "status", "playerId"])
+        return pd.DataFrame(
+            columns=["position", "playerName", "team", "status", "playerId"]
+        )
     return pd.DataFrame(entries)
 
 
@@ -92,18 +94,20 @@ def evaluate_fit_recompute(
             GateResult(
                 f"recompute_{pos}_fit",
                 ok,
-                f"Δintercept={deltas['intercept']:.4f} Δslope={deltas['slope']:.4f} (max {max_fit_delta})",
+                f"Δintercept={deltas['intercept']:.4f} "
+                f"Δslope={deltas['slope']:.4f} (max {max_fit_delta})",
             )
         )
     return results
-
 
 
 def count_generated_exports(path: Path) -> int:
     return path.read_text(encoding="utf-8").count("playerId:")
 
 
-def generated_export_summary(rankings_path: Path, projections_path: Path) -> pd.DataFrame:
+def generated_export_summary(
+    rankings_path: Path, projections_path: Path
+) -> pd.DataFrame:
     return pd.DataFrame(
         [
             {

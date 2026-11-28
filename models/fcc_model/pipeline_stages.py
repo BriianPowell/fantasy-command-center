@@ -32,7 +32,9 @@ def _stage(name: str, paths: dict[str, str], **meta: Any) -> StageResult:
     return StageResult(name=name, paths=paths, meta=meta)
 
 
-def stage_import(config: SeasonModelConfig, *, force: bool) -> tuple[StageResult, IngestSource]:
+def stage_import(
+    config: SeasonModelConfig, *, force: bool
+) -> tuple[StageResult, IngestSource]:
     try:
         data = load_season_data(
             source_arg=config.fantasypros_source, seasons=config.seasons
@@ -70,7 +72,8 @@ def stage_profiles(config: SeasonModelConfig, data: dict[str, Any]) -> StageResu
     del config  # seasons already enforced via data
     if data["errorCount"] > 0:
         raise PipelineError(
-            f"{data['errorCount']} validation error(s) in season data — cannot build profiles."
+            f"{data['errorCount']} validation error(s) in season data — "
+            "cannot build profiles."
         )
     oline_blob, dline_blob = build_team_profile_artifacts(
         seasons=data["seasons"],
@@ -100,13 +103,19 @@ def stage_scores(config: SeasonModelConfig) -> StageResult:
         players_df, config.seasons, scoring=config.scoring
     )
     path = write_json_artifact("player_production_scores.json", blob)
-    return _stage("scores", {"player_production_scores.json": path}, scoredCount=blob["scoredCount"])
+    return _stage(
+        "scores",
+        {"player_production_scores.json": path},
+        scoredCount=blob["scoredCount"],
+    )
 
 
 def stage_correlations(config: SeasonModelConfig, data: dict[str, Any]) -> StageResult:
     del config
     scores_artifact = load_json_artifact("player_production_scores.json")
-    missing = [s for s in data["seasons"] if s not in (scores_artifact.get("seasons") or [])]
+    missing = [
+        s for s in data["seasons"] if s not in (scores_artifact.get("seasons") or [])
+    ]
     if missing:
         raise PipelineError(
             f"player_production_scores.json missing seasons: {', '.join(missing)}"

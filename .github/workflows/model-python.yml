@@ -4,18 +4,18 @@ on:
   push:
     branches: [main]
     paths:
-      - "models/fcc_model/**"
-      - "models/fcc_model/tests/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/model-python.yml"
+      - 'models/fcc_model/**'
+      - 'models/fcc_model/tests/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/model-python.yml'
   pull_request:
     paths:
-      - "models/fcc_model/**"
-      - "models/fcc_model/tests/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/model-python.yml"
+      - 'models/fcc_model/**'
+      - 'models/fcc_model/tests/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/model-python.yml'
 
 jobs:
   pytest:
@@ -28,6 +28,12 @@ jobs:
 
       - name: Sync model package
         run: uv sync --group dev
+
+      - name: Lint (ruff)
+        run: uv run ruff check models
+
+      - name: Format check (ruff)
+        run: uv run ruff format --check models
 
       - name: Unit tests
         run: uv run pytest models/fcc_model/tests/ -q --ignore=models/fcc_model/tests/test_scores_parity.py

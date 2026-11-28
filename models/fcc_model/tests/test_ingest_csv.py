@@ -1,6 +1,11 @@
 """Port of models/ingest/fantasypros/csv.test.mjs."""
 
-from fcc_model.ingest.csv import parse_csv_line, parse_csv_rows, parse_player_field, to_number
+from fcc_model.ingest.csv import (
+    parse_csv_line,
+    parse_csv_rows,
+    parse_player_field,
+    to_number,
+)
 
 
 def test_parse_csv_line_quoted():
@@ -21,7 +26,10 @@ def test_parse_csv_rows_drops_trailing_empty():
 
 
 def test_parse_player_field_statistics_layout():
-    assert parse_player_field("Josh Allen (BUF)") == {"name": "Josh Allen", "team": "BUF"}
+    assert parse_player_field("Josh Allen (BUF)") == {
+        "name": "Josh Allen",
+        "team": "BUF",
+    }
 
 
 def test_to_number_strips_percent_and_commas():

@@ -16,7 +16,10 @@ class LinearFit:
 
 
 def naive_sum(values) -> float:
-    """Left-to-right float add, like JS reduce. Python 3.12+ sum() is compensated and can differ in the last bit."""
+    """Left-to-right float add, like JS reduce.
+
+    Python 3.12+ `sum()` is compensated and can differ in the last bit.
+    """
     total = 0.0
     for value in values:
         total += value
@@ -96,7 +99,10 @@ def fmt_num(value: float | int) -> str:
 
 
 def js_round(value: float) -> int:
-    """JS Math.round: halves round toward +infinity (Python's round() is half-to-even)."""
+    """JS Math.round: halves round toward +infinity.
+
+    Python's round() is half-to-even.
+    """
     return math.floor(value + 0.5)
 
 
@@ -140,9 +146,7 @@ def ranks_descending(values: list[float]) -> list[int]:
     start = 0
     while start < len(order):
         end = start
-        while (
-            end + 1 < len(order) and order[end + 1][1] == order[start][1]
-        ):
+        while end + 1 < len(order) and order[end + 1][1] == order[start][1]:
             end += 1
         rank = start + 1
         for i in range(start, end + 1):

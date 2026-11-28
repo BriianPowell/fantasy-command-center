@@ -5,10 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .paths import DATA_MODEL, GENERATED_TS
-
 from .artifacts import PIPELINE_ARTIFACTS, seasons_aligned
 from .config import SeasonModelConfig
+from .paths import DATA_MODEL, GENERATED_TS
 
 
 def run_full_pipeline_for_config(config: SeasonModelConfig) -> None:
@@ -45,14 +44,14 @@ def evaluate_artifact_gates(
 ) -> list[GateResult]:
     results: list[GateResult] = []
 
-    missing = [
-        name for name in PIPELINE_ARTIFACTS if not (DATA_MODEL / name).is_file()
-    ]
+    missing = [name for name in PIPELINE_ARTIFACTS if not (DATA_MODEL / name).is_file()]
     results.append(
         GateResult(
             "pipeline_artifacts_present",
             not missing,
-            "missing: " + ", ".join(missing) if missing else "all required JSON present",
+            "missing: " + ", ".join(missing)
+            if missing
+            else "all required JSON present",
         )
     )
 

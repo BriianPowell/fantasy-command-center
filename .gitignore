@@ -21,3 +21,8 @@ vite.config.js
 .venv-notebooks/
 **/__pycache__/
 **/.ipynb_checkpoints/
+
+# graphify code graph (local; refresh with `graphify update .`)
+graphify-out/
+.pytest_cache/
+.ruff_cache/

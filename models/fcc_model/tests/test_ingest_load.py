@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -43,7 +42,12 @@ def _write_report(root: Path, report: dict, *, row_count: int | None = None) -> 
         header = ",".join(header_cells)
         contents = header + "\r\n" + "\r\n".join(rows) + "\r\n"
     else:
-        contents = ",".join(f'"{c}"' for c in header_cells) + "\r\n" + "\r\n".join(rows) + "\r\n"
+        contents = (
+            ",".join(f'"{c}"' for c in header_cells)
+            + "\r\n"
+            + "\r\n".join(rows)
+            + "\r\n"
+        )
     (season_dir / file_name_for(report)).write_text(contents, encoding="utf-8")
 
 
@@ -72,7 +76,9 @@ def test_optional_missing_advanced_wr(temp_source: Path):
     _write_all_reports(temp_source, skip={"advanced-wr"})
     data = load_season_data(source_arg=str(temp_source))
     assert data["errorCount"] == 0
-    wr_rows = [r for r in data["advanced"] if r["season"] == SEASON and r["position"] == "WR"]
+    wr_rows = [
+        r for r in data["advanced"] if r["season"] == SEASON and r["position"] == "WR"
+    ]
     assert wr_rows == []
 
 

@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["jupyter>=1.1.1", "pytest>=8.0.0"]
+dev = ["jupyter>=1.1.1", "pytest>=8.0.0", "ruff>=0.6.0"]
 
 [project.scripts]
 fcc = "fcc_model.cli:main"
@@ -26,4 +26,16 @@ packages = ["models/fcc_model"]
 force-include = { "models/fcc_model/ingest/schema_reports.json" = "fcc_model/ingest/schema_reports.json" }
 
 [dependency-groups]
-dev = ["jupyter>=1.1.1", "pytest>=8.0.0"]
+dev = ["jupyter>=1.1.1", "pytest>=8.0.0", "ruff>=0.6.0"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+extend-exclude = ["*.ipynb", "graphify-out", "node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = []
+
+[tool.ruff.lint.isort]
+known-first-party = ["fcc_model"]

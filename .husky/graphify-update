@@ -1,0 +1,6 @@
+# Refresh the local code graph (graphify-out/, gitignored). Never blocks git:
+# runs in the background and is skipped when graphify or a prior graph is missing.
+command -v graphify >/dev/null 2>&1 || exit 0
+[ -d graphify-out ] || exit 0
+(graphify update . >/dev/null 2>&1 &)
+exit 0

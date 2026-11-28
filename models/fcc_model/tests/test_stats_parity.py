@@ -1,4 +1,11 @@
-from fcc_model.stats import fmt_num, js_round, linear_regression, naive_sum, quantile, rnd
+from fcc_model.stats import (
+    fmt_num,
+    js_round,
+    linear_regression,
+    naive_sum,
+    quantile,
+    rnd,
+)
 
 
 def test_linear_regression_recovers_line():

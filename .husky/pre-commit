@@ -1,2 +1,11 @@
 npx lint-staged
 npm run test
+
+# Model plane: run the Python suite only when model code or deps are staged.
+if git diff --cached --name-only | grep -Eq '^(models/.*\.(py|json)|pyproject\.toml|uv\.lock)$'; then
+  if command -v uv >/dev/null 2>&1; then
+    uv run pytest models/fcc_model/tests/ -q
+  else
+    echo "husky - uv not found; skipping model tests (run: uv run pytest models/fcc_model/tests/ -q)"
+  fi
+fi

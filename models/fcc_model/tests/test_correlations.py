@@ -18,7 +18,9 @@ def synthetic_production_scores(players):
             "fantasyPoints": player["fantasyPoints"],
             "fantasyPointsPerGame": player["fantasyPointsPerGame"],
             "qualified": player["games"] >= MIN_GAMES,
-            "productionScore": min(99, max(1, (player["fantasyPointsPerGame"] - 8) * 9)),
+            "productionScore": min(
+                99, max(1, (player["fantasyPointsPerGame"] - 8) * 9)
+            ),
         }
         for player in players
     ]
@@ -69,7 +71,12 @@ def make_league(*, coupled=True):
                 }
             )
     scores = synthetic_production_scores(players)
-    return {"seasons": SEASONS, "players": players, "advanced": advanced, "scores": scores}
+    return {
+        "seasons": SEASONS,
+        "players": players,
+        "advanced": advanced,
+        "scores": scores,
+    }
 
 
 def test_recovers_trusted_line_to_qb_relationship():

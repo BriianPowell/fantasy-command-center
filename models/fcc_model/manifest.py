@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .artifacts import PIPELINE_ARTIFACTS, artifact_status
 from .io import write_json_artifact
@@ -45,7 +45,7 @@ def build_pipeline_manifest(
     ingest_source: IngestSource | None = None,
 ) -> PipelineManifest:
     return PipelineManifest(
-        generated_at=datetime.now(timezone.utc).isoformat(),
+        generated_at=datetime.now(UTC).isoformat(),
         export_schema_version=EXPORT_SCHEMA_VERSION,
         seasons=seasons,
         target_season=target_season,

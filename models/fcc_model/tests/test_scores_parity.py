@@ -13,14 +13,21 @@ GOLDEN = DATA_MODEL / "player_production_scores.json"
 RUN_PARITY = os.environ.get("FCC_SCORES_PARITY") == "1"
 
 
-@pytest.mark.skipif(not RUN_PARITY, reason="Set FCC_SCORES_PARITY=1 with data/model present")
-@pytest.mark.skipif(not GOLDEN.is_file(), reason="Missing player_production_scores.json")
+@pytest.mark.skipif(
+    not RUN_PARITY, reason="Set FCC_SCORES_PARITY=1 with data/model present"
+)
+@pytest.mark.skipif(
+    not GOLDEN.is_file(), reason="Missing player_production_scores.json"
+)
 def test_scores_match_existing_artifact():
     players_df, _ = load_historical_players()
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     seasons = golden["seasons"]
     scoring = "standard"
-    if "ppr" in golden.get("scoring", "").lower() and "half" not in golden["scoring"].lower():
+    if (
+        "ppr" in golden.get("scoring", "").lower()
+        and "half" not in golden["scoring"].lower()
+    ):
         scoring = "ppr"
     elif "half" in golden.get("scoring", "").lower():
         scoring = "half_ppr"
