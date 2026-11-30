@@ -12,21 +12,32 @@ from typing import Any
 
 import pandas as pd
 
+from .bands import (
+    CEILING_QUANTILE,
+    FLOOR_QUANTILE,
+    MIN_OBSERVATIONS,
+    Band,
+    fit_band,
+    held_out_coverage,
+    out_of_sample_residuals,
+)
 from .stats import (
     linear_regression,
     mean,
     mean_absolute_error,
-    quantile,
     round1,
 )
 from .transitions import build_transitions, collect_score_transition_pairs
 
-MIN_OBSERVATIONS = 30
-FLOOR_QUANTILE = 0.2
-CEILING_QUANTILE = 0.8
 ASSUMED_GAMES = 17
 VALIDATED_POSITIONS = ["QB", "RB", "WR", "TE"]
 PREDICTOR = "fantasyPointsPerGame"
+ZERO_BAND_SPEC = {
+    "spreadScale": 0.0,
+    "spreadExponent": 0.0,
+    "floorZ": 0.0,
+    "ceilingZ": 0.0,
+}
 
 
 def _analyze_position(
@@ -45,8 +56,8 @@ def _analyze_position(
                 "folds": [],
                 "foldsBeatingBaseline": 0,
             },
-            "floorOffset": 0.0,
-            "ceilingOffset": 0.0,
+            "band": dict(ZERO_BAND_SPEC),
+            "bandCoverage": None,
             "trusted": False,
         }
 
@@ -54,7 +65,6 @@ def _analyze_position(
     ys = pairs["fppgNext"].tolist()
     overall = linear_regression(xs, ys)
 
-    out_of_fold_residuals: list[float] = []
     folds: list[dict[str, Any]] = []
 
     for test_transition in transitions:
@@ -74,9 +84,6 @@ def _analyze_position(
             fit.intercept + fit.slope * score for score in test["fppg"].tolist()
         ]
         baseline_predicted = [naive] * len(actual)
-
-        for i, act in enumerate(actual):
-            out_of_fold_residuals.append(act - predicted[i])
 
         mae = mean_absolute_error(actual, predicted)
         baseline_mae = mean_absolute_error(actual, baseline_predicted)
@@ -101,6 +108,17 @@ def _analyze_position(
         and folds_beating > len(folds) / 2
     )
 
+    residuals = out_of_sample_residuals(pairs)
+    band_spec = dict(ZERO_BAND_SPEC)
+    if not residuals.empty:
+        band = fit_band(residuals["pred"], residuals["resid"])
+        band_spec = {
+            "spreadScale": round1(band.spread_scale, 6),
+            "spreadExponent": round1(band.spread_exponent, 4),
+            "floorZ": round1(band.floor_z, 3),
+            "ceilingZ": round1(band.ceiling_z, 3),
+        }
+
     return {
         "n": len(pairs),
         "fit": {
@@ -114,8 +132,8 @@ def _analyze_position(
             "folds": folds,
             "foldsBeatingBaseline": folds_beating,
         },
-        "floorOffset": round1(quantile(out_of_fold_residuals, FLOOR_QUANTILE), 1),
-        "ceilingOffset": round1(quantile(out_of_fold_residuals, CEILING_QUANTILE), 1),
+        "band": band_spec,
+        "bandCoverage": held_out_coverage(pairs),
         "trusted": trusted,
     }
 
@@ -128,6 +146,13 @@ def _project_latest_season(
 ) -> list[dict[str, Any]]:
     latest = seasons[-1]
     fit = analysis["fit"]
+    spec = analysis["band"]
+    band = Band(
+        spread_scale=spec["spreadScale"],
+        spread_exponent=spec["spreadExponent"],
+        floor_z=spec["floorZ"],
+        ceiling_z=spec["ceilingZ"],
+    )
     candidates = scores[
         (scores["season"] == latest)
         & (scores["position"] == position)
@@ -140,8 +165,8 @@ def _project_latest_season(
             0.0,
             round1(fit["intercept"] + fit["slope"] * player[PREDICTOR], 1),
         )
-        floor_rate = max(0.0, round1(rate + analysis["floorOffset"], 1))
-        ceiling_rate = max(0.0, round1(rate + analysis["ceilingOffset"], 1))
+        floor_rate = max(0.0, round1(float(band.floor(rate)), 1))
+        ceiling_rate = max(0.0, round1(float(band.ceiling(rate)), 1))
         projections.append(
             {
                 "playerName": player["playerName"],

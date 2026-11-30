@@ -1,6 +1,6 @@
-"""Do the shipped floor/ceiling bands cover what they claim on unseen seasons?
+"""Do floor/ceiling bands cover what they claim on unseen seasons?
 
-The shipped projection adds one constant offset (the 20th and 80th percentile of
+The original projection added one constant offset (the 20th and 80th percentile of
 out-of-fold residuals) to every player's points per game, so the band should hold
 the next-season result about 60% of the time, 20% below the floor and 20% above
 the ceiling. This module checks that honestly: for each held-out transition the
@@ -12,9 +12,11 @@ It also asks whether spread grows with projected level, which a constant offset
 cannot represent, by comparing against a proportional band (offsets are
 percentiles of residual / prediction).
 
-`scaled` was added after seeing that neither of those fits (a post-hoc diagnostic,
-not a pre-registered test): the residual spread is modelled as a linear function of
-the prediction, and offsets are percentiles of residual / modelled spread.
+`linear` (spread is a straight line in the prediction) and `scaled` were added after
+seeing that neither of those fits; they are post-hoc diagnostics, not pre-registered
+tests. `linear` over-covered the lowest projection third at RB and TE, so the shipped
+method (`bands.py`, reported here as `scaled`) models spread as a power law of the
+prediction, `a * pred^k`, and takes offsets as percentiles of residual / spread.
 
 Pre-registered rule, fixed before looking at results. A method is "calibrated"
 at a position only if ALL of:
@@ -33,82 +35,50 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .bands import (
+    CEILING_QUANTILE,
+    FLOOR_QUANTILE,
+    LEVEL_BINS,
+    fit_band,
+    held_out_folds,
+    predict,
+)
 from .io import load_production_scores
-from .projections import CEILING_QUANTILE, FLOOR_QUANTILE, MIN_OBSERVATIONS
 from .transitions import collect_score_transition_pairs
 
 POSITIONS = ("QB", "RB", "WR", "TE")
-METHODS = ("constant", "proportional", "scaled")
+METHODS = ("constant", "proportional", "linear", "scaled")
 NOMINAL = 100 * (CEILING_QUANTILE - FLOOR_QUANTILE)
 NOMINAL_TAIL = 100 * FLOOR_QUANTILE
 COVERAGE_TOLERANCE = 10.0
-LEVEL_BINS = 3
 
 
-def _fit_line(train: pd.DataFrame) -> tuple[float, float]:
-    slope, intercept = np.polyfit(train["fppg"], train["fppgNext"], 1)
-    return float(intercept), float(slope)
+def _linear_band(residuals: pd.DataFrame, predicted: np.ndarray):
+    """The first scaled attempt: spread is a straight line in the prediction."""
+    slope, intercept = np.polyfit(residuals["pred"], residuals["resid"].abs(), 1)
+    floor = float(residuals["resid"].abs().mean()) * 0.25
 
+    def scale(pred):
+        return np.maximum(intercept + slope * pred, floor)
 
-def _predict(train: pd.DataFrame, frame: pd.DataFrame) -> np.ndarray:
-    intercept, slope = _fit_line(train)
-    return intercept + slope * frame["fppg"].to_numpy()
-
-
-def _out_of_sample_residuals(train: pd.DataFrame) -> pd.DataFrame:
-    """Prediction and residual per training row, from fits that exclude its season."""
-    parts = []
-    for transition in sorted(train["transition"].unique()):
-        inner_train = train[train["transition"] != transition]
-        inner_test = train[train["transition"] == transition]
-        if len(inner_train) < MIN_OBSERVATIONS:
-            continue
-        predicted = _predict(inner_train, inner_test)
-        parts.append(
-            pd.DataFrame(
-                {
-                    "pred": predicted,
-                    "resid": inner_test["fppgNext"].to_numpy() - predicted,
-                }
-            )
-        )
-    return pd.concat(parts, ignore_index=True)
+    z = residuals["resid"] / scale(residuals["pred"].to_numpy())
+    z_low, z_high = z.quantile(FLOOR_QUANTILE), z.quantile(CEILING_QUANTILE)
+    return predicted + z_low * scale(predicted), predicted + z_high * scale(predicted)
 
 
 def band_rows(pairs: pd.DataFrame, position: str) -> pd.DataFrame:
     """Held-out rows with the floor/ceiling each method would have shipped."""
     rows = []
-    for transition in sorted(pairs["transition"].unique()):
-        train = pairs[pairs["transition"] != transition]
-        test = pairs[pairs["transition"] == transition]
-        if len(train) < MIN_OBSERVATIONS or test.empty:
-            continue
-        residuals = _out_of_sample_residuals(train)
-        if residuals.empty:
-            continue
-
-        low, high = (
-            float(residuals["resid"].quantile(FLOOR_QUANTILE)),
-            float(residuals["resid"].quantile(CEILING_QUANTILE)),
-        )
+    for transition, train, test, residuals in held_out_folds(pairs):
+        low = float(residuals["resid"].quantile(FLOOR_QUANTILE))
+        high = float(residuals["resid"].quantile(CEILING_QUANTILE))
         positive = residuals[residuals["pred"] > 0]
         ratio = positive["resid"] / positive["pred"]
-        ratio_low, ratio_high = (
-            float(ratio.quantile(FLOOR_QUANTILE)),
-            float(ratio.quantile(CEILING_QUANTILE)),
-        )
+        ratio_low = float(ratio.quantile(FLOOR_QUANTILE))
+        ratio_high = float(ratio.quantile(CEILING_QUANTILE))
+        band = fit_band(residuals["pred"], residuals["resid"])
 
-        slope, intercept = np.polyfit(residuals["pred"], residuals["resid"].abs(), 1)
-        floor_scale = float(residuals["resid"].abs().mean()) * 0.25
-        scale = np.maximum(intercept + slope * residuals["pred"], floor_scale)
-        z = residuals["resid"] / scale
-        z_low, z_high = (
-            float(z.quantile(FLOOR_QUANTILE)),
-            float(z.quantile(CEILING_QUANTILE)),
-        )
-
-        predicted = _predict(train, test)
-        test_scale = np.maximum(intercept + slope * predicted, floor_scale)
+        predicted = predict(train, test)
         frame = pd.DataFrame(
             {
                 "position": position,
@@ -121,8 +91,11 @@ def band_rows(pairs: pd.DataFrame, position: str) -> pd.DataFrame:
         frame["constant_ceiling"] = predicted + high
         frame["proportional_floor"] = predicted * (1 + ratio_low)
         frame["proportional_ceiling"] = predicted * (1 + ratio_high)
-        frame["scaled_floor"] = predicted + z_low * test_scale
-        frame["scaled_ceiling"] = predicted + z_high * test_scale
+        frame["scaled_floor"] = band.floor(predicted)
+        frame["scaled_ceiling"] = band.ceiling(predicted)
+        frame["linear_floor"], frame["linear_ceiling"] = _linear_band(
+            residuals, predicted
+        )
         rows.append(frame)
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
 

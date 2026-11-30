@@ -125,8 +125,13 @@ def test_noise_free_residuals_give_zero_width_band():
     wr = build_point_projections_from_scores(_linear_scores(40), SEASONS)["positions"][
         "WR"
     ]
-    assert wr["floorOffset"] == pytest.approx(0.0, abs=0.1)
-    assert wr["ceilingOffset"] == pytest.approx(0.0, abs=0.1)
+    for row in wr["projections"]:
+        assert row["projectedFloorPerGame"] == pytest.approx(
+            row["projectedFantasyPointsPerGame"], abs=0.1
+        )
+        assert row["projectedCeilingPerGame"] == pytest.approx(
+            row["projectedFantasyPointsPerGame"], abs=0.1
+        )
 
 
 def test_floor_below_ceiling_from_residual_quantiles():
@@ -138,7 +143,7 @@ def test_floor_below_ceiling_from_residual_quantiles():
         for i, value in enumerate(noisy["fantasyPointsPerGame"])
     ]
     wr = build_point_projections_from_scores(noisy, SEASONS)["positions"]["WR"]
-    assert wr["floorOffset"] < 0 < wr["ceilingOffset"]
+    assert wr["band"]["floorZ"] < 0 < wr["band"]["ceilingZ"]
     for row in wr["projections"]:
         assert (
             row["projectedFloorPerGame"]

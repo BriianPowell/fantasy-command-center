@@ -152,12 +152,27 @@ class ProjectionRow(_Strict):
     projected_ceiling: float
 
 
+class BandFit(_Strict):
+    spread_scale: float
+    spread_exponent: float
+    floor_z: float
+    ceiling_z: float
+
+
+class BandCoverage(_Strict):
+    n: int
+    below: float
+    above: float
+    coverage: float
+    by_level: list[float]
+
+
 class PositionProjections(_Strict):
     n: int
     fit: Fit | None = None
     validation: Validation | None = None
-    floor_offset: float | None = None
-    ceiling_offset: float | None = None
+    band: BandFit
+    band_coverage: BandCoverage | None = None
     trusted: bool
     projections: list[ProjectionRow]
 

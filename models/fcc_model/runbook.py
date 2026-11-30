@@ -10,6 +10,10 @@ from .config import SeasonModelConfig
 from .io import load_json_artifact, load_production_scores
 from .paths import DATA_MODEL, GENERATED_TS
 
+# Held-out coverage of the nominal 60% floor/ceiling band (percent).
+BAND_COVERAGE_MIN = 50.0
+BAND_COVERAGE_MAX = 70.0
+
 
 @dataclass
 class GateResult:
@@ -71,6 +75,19 @@ def evaluate_artifact_gates(
                 f"trusted={trusted} cvImprovement={cv}",
             )
         )
+
+        coverage = block.get("bandCoverage")
+        if coverage:
+            pooled = float(coverage["coverage"])
+            results.append(
+                GateResult(
+                    f"projection_{pos}_band_coverage",
+                    BAND_COVERAGE_MIN <= pooled <= BAND_COVERAGE_MAX,
+                    f"heldOutCoverage={pooled} "
+                    f"(want {BAND_COVERAGE_MIN}-{BAND_COVERAGE_MAX}, nominal 60) "
+                    f"byLevel={coverage['byLevel']}",
+                )
+            )
 
     return results
 

@@ -3,6 +3,7 @@
 from fcc_model.config import SeasonModelConfig
 from fcc_model.runbook import (
     GateResult,
+    evaluate_artifact_gates,
     evaluate_production_gates,
     evaluate_promote_gates,
     gates_summary,
@@ -21,7 +22,7 @@ def _scores_meta():
     return {"seasons": ["2024", "2025"]}
 
 
-def _projections(*, trusted: bool = True):
+def _projections(*, trusted: bool = True, coverage: float | None = None):
     def block():
         return {
             "n": 100,
@@ -29,6 +30,15 @@ def _projections(*, trusted: bool = True):
             "fit": {"intercept": 1.0, "slope": 0.1, "r": 0.5, "r2": 0.25},
             "validation": {"cvImprovement": 5.0, "foldsBeatingBaseline": 3},
             "projections": [],
+            "bandCoverage": None
+            if coverage is None
+            else {
+                "n": 100,
+                "below": 20.0,
+                "above": 20.0,
+                "coverage": coverage,
+                "byLevel": [60.0, 60.0, 60.0],
+            },
         }
 
     return {
@@ -63,3 +73,23 @@ def test_gates_summary_renders():
     text = gates_summary([GateResult("demo", True, "ok")])
     assert "[PASS]" in text
     assert "demo" in text
+
+
+def _band_gates(coverage: float) -> dict[str, bool]:
+    results = evaluate_artifact_gates(
+        _config(), _scores_meta(), _projections(coverage=coverage)
+    )
+    return {r.name: r.passed for r in results if r.name.endswith("_band_coverage")}
+
+
+def test_band_coverage_gate_passes_near_nominal():
+    gates = _band_gates(59.0)
+    assert set(gates) == {
+        f"projection_{p}_band_coverage" for p in ("QB", "RB", "WR", "TE")
+    }
+    assert all(gates.values())
+
+
+def test_band_coverage_gate_fails_when_bands_miscover():
+    assert not any(_band_gates(40.0).values())
+    assert not any(_band_gates(85.0).values())
