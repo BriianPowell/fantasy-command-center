@@ -236,6 +236,51 @@ about 9, RB down about 5, TE down about 2, with slightly tighter floor/ceiling
 bands. The old fit also under-scaled TEs badly, so TE overall ranks improved
 (for example one elite TE moved from 212th to 79th).
 
+## Second season of history, revisited
+
+The original run tested a second season against the rank-scaled score. Revisited on
+the shipped points-per-game fit (`fppg` vs `fppg` + prior-season `fppg`, players with
+three consecutive qualified seasons, 3 held-out transitions): every position's
+estimate favors a second season (QB +6.7%, RB +1.2%, WR +2.8%, TE +3.5%) but no single
+interval excludes zero, because these samples are small (71 to 293 pairs). Pooled
+across positions (post-hoc, each position's errors scaled by its own reference MAE),
+the fitted model gains 2.9% (95% interval 1.1 to 4.9, 724 pairs). The prior season
+gets a consistent weight of about 0.17 to 0.34 beside the current one (0.25 at WR
+and TE). Plain averaging the two seasons is worse (-4.5% pooled).
+
+Not shipped: the gain is real but small, and only about half of the 2025 cohort has
+two prior qualified seasons (for example 62 of 122 RBs), so a two-season model would
+need a one-season fallback for the rest and would improve average error by roughly
+1.5% across the board. Revisit when 2026 adds a fourth transition and a larger
+three-season sample.
+
+## Age experiment (gates #40)
+
+`uv run python -m fcc_model.age_experiment` asks whether Sleeper birth dates improve
+the shipped fit (next-season points per game on this season's). Age is measured on
+September 1 of the season being predicted from; 98 to 100% of pairs had a birth
+date. Experience is not tested: Sleeper only stores the current `years_exp`, so it
+can't be rebuilt for past seasons without leaking the present. Same pre-registered
+rule as the history experiment (beats the reference in at least folds minus one
+held-out transitions, pooled MAE reduction of at least 1%, bootstrap 95% interval
+excluding zero), 12 comparisons (3 age forms x 4 positions), each against the
+shipped fit.
+
+| Position | Age (linear) gain, 95% CI | Age curve gain, 95% CI | Past-30 cliff gain |
+| -------- | ------------------------- | ---------------------- | ------------------ |
+| QB       | 0.1% (-2.4 to 2.7)        | -0.2% (-3.1 to 2.8)    | 2.0% (-1.0 to 5.2) |
+| RB       | 1.1% (-1.8 to 3.9)        | 1.2% (-1.7 to 4.1)     | -0.3%              |
+| WR       | **3.4% (0.9 to 5.9)**     | **3.7% (1.2 to 6.3)**  | 0.4%               |
+| TE       | 0.4% (-1.7 to 2.6)        | 0.2% (-1.9 to 2.3)     | 0.0%               |
+
+Only WR passes (4 of 4 folds for both the linear and curve forms). That is 2 of 12
+correlated comparisons at one position, so it is suggestive, not conclusive. The
+direction is sensible and consistent: about -0.2 points per game per year of age at
+WR (22 vs 30 is roughly 1.7 points per game), and RB has nearly the same slope
+(-0.27) but too few pairs (339) to clear the interval. QB and TE show nothing, and a
+late-career cliff beats the plain age trend nowhere. The practical gain is small:
+about 0.06 points per game of average error at WR.
+
 ## Global rank is value over replacement
 
 The exported `rank` used to sort raw projected points across positions, so QBs

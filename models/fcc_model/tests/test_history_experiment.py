@@ -12,6 +12,7 @@ from fcc_model.history_experiment import (
     mean_model,
     ols,
     persistence,
+    pooled_two_season,
     season_table,
 )
 
@@ -123,3 +124,16 @@ def test_season_table_splits_touchdown_points_and_opportunity():
     assert table.loc["Q", "opp_pg"] == 4.0
     assert table.loc["R", "opp_pg"] == 18.0
     assert table.loc["W", "opp_pg"] == 8.0
+
+
+def test_pooled_second_season_helps_when_single_seasons_are_noisy():
+    table = _table(_skill_plus_noise(noise_sd=2.5))
+    result = pooled_two_season(table, SEASONS, positions=("WR",))
+    assert result["helps"] is True
+    assert result["ci_low"] > 0
+
+
+def test_pooled_second_season_is_rejected_when_seasons_are_independent():
+    rng = np.random.default_rng(5)
+    table = _table([rng.normal(12, 3, PLAYERS) for _ in SEASONS])
+    assert pooled_two_season(table, SEASONS, positions=("WR",))["helps"] is False

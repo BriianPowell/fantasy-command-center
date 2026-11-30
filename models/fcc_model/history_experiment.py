@@ -242,6 +242,54 @@ def run_history_experiment(
     return pd.DataFrame(rows)
 
 
+def pooled_two_season(
+    table: pd.DataFrame,
+    seasons: list[str],
+    positions: tuple[str, ...] = POSITIONS,
+) -> dict[str, Any]:
+    """Post-hoc: does a fitted second season help once positions are pooled?
+
+    Each position keeps its own fits (leave-one-transition-out, players with three
+    consecutive qualified seasons). Errors are divided by that position's reference
+    MAE before pooling so no position dominates, then bootstrapped together for more
+    power than any single position has.
+    """
+    reference = ols(["fppg"])
+    challenger = ols(["fppg", "prev_fppg"])
+    ref_errors: list[np.ndarray] = []
+    chal_errors: list[np.ndarray] = []
+    for position in positions:
+        pairs = build_pairs(table, seasons, position, with_prev=True)
+        ref: list[np.ndarray] = []
+        chal: list[np.ndarray] = []
+        for transition in sorted(pairs["transition"].unique()):
+            train = pairs[pairs["transition"] != transition]
+            test = pairs[pairs["transition"] == transition]
+            if len(train) < MIN_TRAIN or test.empty:
+                continue
+            actual = test["fppgNext"].to_numpy(float)
+            ref.append(np.abs(actual - reference(train, test)))
+            chal.append(np.abs(actual - challenger(train, test)))
+        if not ref:
+            continue
+        ref_all, chal_all = np.concatenate(ref), np.concatenate(chal)
+        scale = ref_all.mean()
+        ref_errors.append(ref_all / scale)
+        chal_errors.append(chal_all / scale)
+    if not ref_errors:
+        return {"n": 0, "helps": False}
+    gain, low, high = _bootstrap_gain_pct(
+        np.concatenate(ref_errors), np.concatenate(chal_errors)
+    )
+    return {
+        "n": int(sum(len(e) for e in ref_errors)),
+        "gain_pct": round(gain, 2),
+        "ci_low": round(low, 2),
+        "ci_high": round(high, 2),
+        "helps": gain >= MIN_GAIN_PCT and low > 0,
+    }
+
+
 def main() -> None:
     scores, meta = load_production_scores()
     records = load_json_artifact("historical_player_seasons.json")["records"]
@@ -252,6 +300,8 @@ def main() -> None:
         print("\nPost-hoc diagnostics")
         post_hoc = run_history_experiment(table, meta["seasons"], POST_HOC_COMPARISONS)
         print(post_hoc.to_string(index=False))
+        print("\nPooled second season (post-hoc)")
+        print(pooled_two_season(table, meta["seasons"]))
 
 
 if __name__ == "__main__":
