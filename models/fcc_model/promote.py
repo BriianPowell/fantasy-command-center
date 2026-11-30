@@ -20,6 +20,56 @@ from .stats import round1
 PROJECTION_POSITIONS = frozenset({"QB", "RB", "WR", "TE"})
 GENERATOR_NOTE = "models/fcc_model/promote.py"
 
+# Reference league for the exported global `rank` (value over replacement).
+# The app recomputes replacement levels from the user's real league settings;
+# this only fixes the default board order that ships in the export.
+REFERENCE_TEAMS = 12
+REFERENCE_STARTERS = {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "K": 1, "DEF": 1}
+REFERENCE_FLEX_SLOTS = 1
+FLEX_POSITIONS = frozenset({"RB", "WR", "TE"})
+
+
+def replacement_levels(
+    rows: list[dict[str, Any]],
+    *,
+    teams: int = REFERENCE_TEAMS,
+    starters: dict[str, int] | None = None,
+    flex_slots: int = REFERENCE_FLEX_SLOTS,
+) -> dict[str, float]:
+    """Points of the best non-starter at each position.
+
+    Starters are teams x slots per position; flex slots go greedily to the best
+    remaining RB/WR/TE. A pool shorter than demand falls back to its weakest
+    player.
+    """
+    starters = REFERENCE_STARTERS if starters is None else starters
+    points = {
+        position: sorted(
+            (row["sort_points"] for row in rows if row["position"] == position),
+            reverse=True,
+        )
+        for position in starters
+    }
+    started = {position: teams * count for position, count in starters.items()}
+    leftovers = sorted(
+        (
+            (value, position)
+            for position in FLEX_POSITIONS
+            if position in points
+            for value in points[position][started[position] :]
+        ),
+        reverse=True,
+    )
+    for _, position in leftovers[: teams * flex_slots]:
+        started[position] += 1
+    return {
+        position: values[started[position]]
+        if len(values) > started[position]
+        else values[-1]
+        for position, values in points.items()
+        if values
+    }
+
 
 def tier_for_position_rank(position_rank: int | None) -> int | None:
     if not position_rank or position_rank < 1:
@@ -139,11 +189,17 @@ def build_app_artifacts(
 
     ranking_deduped = dedupe_ranking_rows_by_player_id(ranking_rows)
     projection_deduped = dedupe_projection_rows_by_player_id(projection_rows)
-    # Deterministic: points desc, then production score desc,
-    # then position rank, then id.
+    # Global rank is value over replacement, so a QB's raw point lead does not
+    # outrank scarcer positions. Deterministic: VOR desc, then production score
+    # desc, then position rank, then id.
+    levels = replacement_levels(ranking_deduped)
+    for row in ranking_deduped:
+        row["value_over_replacement"] = round1(
+            row["sort_points"] - levels.get(row["position"], 0), 1
+        )
     ranking_deduped.sort(
         key=lambda row: (
-            -row["sort_points"],
+            -row["value_over_replacement"],
             -(row.get("production_score") or 0),
             row.get("position_rank") or 999,
             row["player_id"],
@@ -168,6 +224,7 @@ def build_app_artifacts(
     return {
         "rankings": rankings,
         "projections": projection_deduped,
+        "replacement_levels": levels,
         "match_report": match_report,
         "deduped_ranking_rows": len(ranking_rows) - len(ranking_deduped),
         "deduped_projection_rows": len(projection_rows) - len(projection_deduped),

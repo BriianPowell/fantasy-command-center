@@ -1,6 +1,7 @@
 from fcc_model.promote import (
     build_app_artifacts,
     dedupe_ranking_rows_by_player_id,
+    replacement_levels,
 )
 from fcc_model.sleeper import index_sleeper_players
 
@@ -103,3 +104,47 @@ def test_dedupe_ranking_rows_keeps_stronger_signal():
     )
     assert len(rows) == 1
     assert rows[0]["sort_points"] == 200
+
+
+def _pool(position, points):
+    return [{"position": position, "sort_points": value} for value in points]
+
+
+def test_replacement_levels_use_first_non_starter_with_flex_to_deepest():
+    rows = (
+        _pool("QB", [400, 300, 200])
+        + _pool("RB", [300, 280, 260, 240, 220])
+        + _pool("WR", [290, 270, 250, 230])
+    )
+    levels = replacement_levels(
+        rows, teams=1, starters={"QB": 1, "RB": 2, "WR": 2}, flex_slots=1
+    )
+
+    # RB 260 is the best leftover flex candidate, so RB starters become three.
+    assert levels == {"QB": 300, "RB": 240, "WR": 250}
+
+
+def test_replacement_levels_fall_back_to_weakest_when_pool_is_short():
+    levels = replacement_levels(
+        _pool("QB", [300, 250]), teams=12, starters={"QB": 1}, flex_slots=0
+    )
+    assert levels == {"QB": 250}
+
+
+def test_global_rank_is_value_over_replacement_not_raw_points():
+    qbs = [
+        {"position": "QB", "sort_points": value, "player_id": f"q{i}"}
+        for i, value in enumerate([380, 370, 360, 350, 340, 330], start=1)
+    ]
+    rbs = [
+        {"position": "RB", "sort_points": value, "player_id": f"r{i}"}
+        for i, value in enumerate([300, 280, 200, 190, 180, 170], start=1)
+    ]
+    levels = replacement_levels(
+        qbs + rbs, teams=2, starters={"QB": 1, "RB": 2}, flex_slots=0
+    )
+    best_qb = qbs[0]["sort_points"] - levels["QB"]
+    best_rb = rbs[0]["sort_points"] - levels["RB"]
+
+    assert qbs[0]["sort_points"] > rbs[0]["sort_points"]
+    assert best_rb > best_qb

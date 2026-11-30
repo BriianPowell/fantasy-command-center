@@ -22,6 +22,17 @@ describe('scoreDraftPlayerValue', () => {
     expect(scoreDraftPlayerValue({ ...player, searchRank: 1 })).toBe(77)
   })
 
+  it('scores projections as points above replacement when a baseline is given', () => {
+    const projection = {
+      playerId: player.id,
+      projectedPoints: 250,
+      source: 'test',
+    }
+
+    expect(scoreDraftPlayerValue(player, undefined, projection)).toBe(520)
+    expect(scoreDraftPlayerValue(player, undefined, projection, 240)).toBe(40)
+  })
+
   it('combines ranking, tier, and projection inputs when available', () => {
     expect(
       scoreDraftPlayerValue(

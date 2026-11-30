@@ -25,6 +25,7 @@ import {
   getPrimaryPosition,
   isPositionConfiguredForLeague,
 } from '../domain/positionUtils'
+import { computeReplacementPoints } from '../domain/replacementLevel'
 import type {
   DraftRecommendation,
   DraftState,
@@ -104,11 +105,24 @@ export function buildDraftRecommendations(
   )
   const draftProgress = getDraftProgress(input.draft, input.leagueSettings)
 
+  const replacementPoints = computeReplacementPoints(
+    input.players,
+    input.projections,
+    input.leagueSettings
+  )
+
   const recommendations = draftCandidates.map((player) => {
     const ranking = rankingByPlayer.get(player.id)
     const projection = projectionByPlayer.get(player.id)
     const note = noteByPlayer.get(player.id)
-    const valueScore = scoreDraftPlayerValue(player, ranking, projection)
+    const position = getPrimaryPosition(player.positions)
+    const replacement = position ? replacementPoints.get(position) : undefined
+    const valueScore = scoreDraftPlayerValue(
+      player,
+      ranking,
+      projection,
+      replacement
+    )
     const rosterFit = getRosterFit(
       player,
       rosterPositionCounts,
@@ -165,7 +179,8 @@ export function buildDraftRecommendations(
           needScore,
           scarcityScore,
           byeRisk,
-          injuryRisk
+          injuryRisk,
+          replacement
         ),
         ...strategyEvaluation.notes,
       ],
@@ -855,7 +870,8 @@ function buildRecommendationNotes(
   needScore: number,
   scarcityScore: number,
   byeRisk: number,
-  injuryRisk: number
+  injuryRisk: number,
+  replacementPoints?: number
 ): string[] {
   const notes: string[] = []
 
@@ -868,7 +884,14 @@ function buildRecommendationNotes(
   }
 
   if (projection) {
-    notes.push(`${projection.projectedPoints.toFixed(1)} projected points`)
+    const aboveReplacement =
+      replacementPoints === undefined
+        ? ''
+        : ` (${formatSigned(projection.projectedPoints - replacementPoints)} vs replacement)`
+
+    notes.push(
+      `${projection.projectedPoints.toFixed(1)} projected points${aboveReplacement}`
+    )
   }
 
   if (scarcityScore >= 14) {
@@ -976,4 +999,8 @@ function buildPickSuggestion({
   }
 
   return 'Bench upside'
+}
+
+function formatSigned(value: number): string {
+  return `${value >= 0 ? '+' : ''}${value.toFixed(1)}`
 }

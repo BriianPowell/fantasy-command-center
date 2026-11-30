@@ -234,9 +234,52 @@ position is almost unchanged (rank correlation 0.999 or better, same top 12 and
 top 24), but projected levels moved: QB up about 6 points per season, WR down
 about 9, RB down about 5, TE down about 2, with slightly tighter floor/ceiling
 bands. The old fit also under-scaled TEs badly, so TE overall ranks improved
-(for example one elite TE moved from 212th to 79th). The global rank still sorts
-raw points across positions with no positional-value adjustment, which is why
-QBs fill the top 24; that is separate from this change.
+(for example one elite TE moved from 212th to 79th).
+
+## Global rank is value over replacement
+
+The exported `rank` used to sort raw projected points across positions, so QBs
+filled the top 24 and kickers reached the top 50. It now sorts value over
+replacement (VOR): points minus the points of the best non-starter at that
+position in a reference league (12 teams; QB1 RB2 WR2 TE1 K1 DEF1 plus one
+FLEX filled greedily by the best leftover RB/WR/TE). Ties break on production
+score, position rank, then player id. `positionRank` and `tier` are unchanged.
+
+The app does not trust that one reference league. `src/domain/replacementLevel.ts`
+recomputes replacement levels from the live league's team count and roster slots
+(including FLEX and SUPER_FLEX), and the draft value score uses points above
+that level. K and DEF have no projections, so they depend on the VOR rank term
+alone. On the 2025 export, a standard 12-team board's top 60 went from
+QB 41 / RB 15 / WR 4 / TE 0 to RB 30 / WR 18 / QB 7 / TE 5.
+
+## Floor/ceiling band validation
+
+`uv run python -m fcc_model.band_experiment` re-estimates the band offsets on
+each held-out transition from the other seasons only (inner leave-one-transition-out
+residuals), then measures how often next season's points per game land inside the
+nominal 60% band (20% below the floor, 20% above the ceiling).
+
+Pooled coverage is right: 58.4% QB, 59.8% RB, 59.5% WR, 60.3% TE, with each tail
+near 20%. Within a position it is not. The shipped constant offset ignores that
+spread grows with projected level at RB/WR/TE (rank correlation of absolute error
+with the projection 0.27 to 0.35; top-third spread 1.5 to 1.9 times the bottom
+third). Coverage by projected-level third (low / mid / high):
+
+| Position | Constant (shipped) | Proportional | Scaled (post-hoc) |
+| -------- | ------------------ | ------------ | ----------------- |
+| QB       | 48 / 61 / 67       | 40 / 61 / 76 | 64 / 66 / 52      |
+| RB       | 82 / 48 / 49       | 38 / 64 / 80 | 72 / 50 / 57      |
+| WR       | 76 / 54 / 48       | 35 / 62 / 82 | 65 / 55 / 60      |
+| TE       | 82 / 55 / 44       | 36 / 60 / 77 | 71 / 52 / 57      |
+
+So low projections get bands that are too wide and high projections bands that are
+too narrow: a top-third RB/WR/TE ceiling is exceeded about half again as often as
+claimed. A proportional band overshoots the other way, so spread grows with level
+but less than proportionally. The scaled variant (spread modelled as linear in the
+prediction, chosen after seeing those results) passes the pre-registered rule at QB
+and WR and misses at RB and TE only on the lowest third (72% and 71% against a 70%
+limit). It has not been shipped; QB spread actually shrinks with level (rank
+correlation -0.13) and QB has only 125 pairs, so that fit is the least certain.
 
 ## FantasyPros API access
 
