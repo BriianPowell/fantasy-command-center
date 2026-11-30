@@ -72,18 +72,18 @@ beside the existing one rather than editing it.
 
 ## Artifacts
 
-| File                                | Produced by         | Contents                                                                                                                          |
-| ----------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `historical_player_seasons.json`    | `data:import`       | `HistoricalPlayerSeason[]` for every player-season                                                                                |
-| `ingest_manifest.json`              | `data:import`       | Per-file validation status for the run                                                                                            |
-| `advanced_player_rows.json`         | `data:import`       | Parsed advanced QB/RB/WR/TE rows for profiles/correlations                                                                        |
-| `team_oline_profiles.json`          | `data:profiles`     | Pass-protection and run-blocking scores, ranks, tiers                                                                             |
-| `team_dline_profiles.json`          | `data:profiles`     | Pass-rush and takeaway scores, ranks, tiers                                                                                       |
-| `player_production_scores.json`     | `data:scores`       | 0–100 production score per player-season                                                                                          |
-| `correlations.json`                 | `data:correlations` | Fitted relationships and the model weights they imply                                                                             |
-| `production_weight_validation.json` | `data:weights`      | Per-metric next-season predictive validation and the weights it implies                                                           |
-| `point_projections.json`            | `data:projections`  | Calibrated production-score-to-FPTS/G curve, its validation, and projected FPTS/G + floor/ceiling for the latest season's players |
-| `app_promote_match_report.json`     | `data:promote`      | Sleeper ID match status for the promoted cohort                                                                                   |
+| File                                | Produced by         | Contents                                                                                                                            |
+| ----------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `historical_player_seasons.json`    | `data:import`       | `HistoricalPlayerSeason[]` for every player-season                                                                                  |
+| `ingest_manifest.json`              | `data:import`       | Per-file validation status for the run                                                                                              |
+| `advanced_player_rows.json`         | `data:import`       | Parsed advanced QB/RB/WR/TE rows for profiles/correlations                                                                          |
+| `team_oline_profiles.json`          | `data:profiles`     | Pass-protection and run-blocking scores, ranks, tiers                                                                               |
+| `team_dline_profiles.json`          | `data:profiles`     | Pass-rush and takeaway scores, ranks, tiers                                                                                         |
+| `player_production_scores.json`     | `data:scores`       | 0–100 production score per player-season                                                                                            |
+| `correlations.json`                 | `data:correlations` | Fitted relationships and the model weights they imply                                                                               |
+| `production_weight_validation.json` | `data:weights`      | Per-metric next-season predictive validation and the weights it implies                                                             |
+| `point_projections.json`            | `data:projections`  | Calibrated FPTS/G-to-next-season-FPTS/G curve, its validation, and projected FPTS/G + floor/ceiling for the latest season's players |
+| `app_promote_match_report.json`     | `data:promote`      | Sleeper ID match status for the promoted cohort                                                                                     |
 
 `data:promote` joins vendor names to Sleeper with generational suffix stripping,
 a small alias table in `fcc_model/names.py` (nicknames / stage names), and
@@ -123,10 +123,10 @@ why it tests each metric's _incremental_ value (does it explain what FPTS/G
 gets wrong) rather than a 1-vs-1 contest against FPTS/G, which would
 understate metrics that are simply correlated with FPTS/G itself.
 
-**Point projections.** `data:projections` calibrates the 0–100 production
-score into an actual forward point value: it joins every qualified
-player-season to his own next season, fits a single linear curve
-(`productionScore -> FPTS/G next season`) per position, and validates it
+**Point projections.** `data:projections` turns a season's points per game
+into a forward point value: it joins every qualified player-season to his own
+next season, fits a single linear curve (`FPTS/G -> FPTS/G next season`) per
+position, and validates it
 with the same leave-one-transition-out CV and trusted gate as the sections
 above. Floor and ceiling come from the 20th/80th percentile of real
 out-of-fold residuals (an empirical ~60% band grounded in this exact
@@ -161,6 +161,82 @@ Two caveats are recorded in the artifact itself. The pass-protection proxy is
 derived from quarterback pressure data, so a quick-release passer flatters his
 own line and that fit is an upper bound. Run blocking comes entirely from
 running back carries, so it is a confound-free lower bound.
+
+## Does line and QB context improve projections?
+
+No. `uv run python -m fcc_model.context_experiment` compares, on identical rows,
+the shipped production-only projection with one that adds the context named in
+issue #33 (QB: pass protection; RB: run blocking; WR/TE: lead-QB score plus pass
+protection; DEF: pass rush). Both predict next-season points per game from
+season N data, scored with the same leave-one-transition-out validation as the
+shipped projections. The decision rule was fixed before the first run: context
+must win at least 3 of 4 held-out transitions, cut pooled error by at least 1%,
+and have a bootstrap 95% interval that excludes zero.
+
+Result on 2021-2025 (n = 125 to 523 pairs per position): context never helped.
+Every point estimate for the pooled error change was between +0.2% and -1.6%,
+no variant won the required three folds with an interval above zero, and no
+context coefficient had an absolute t-statistic above 1.1. The best case
+(WR, new team) gained 0.2% with an interval of -0.4% to +0.8%, so even the
+optimistic end is about 1%. The harness itself is tested: it detects a planted
+effect and rejects pure noise (`tests/test_context_experiment.py`).
+
+Two further notes. DEF production does not beat a predict-the-average baseline
+at all (error 1.408 against 1.400), which is why DEF is not in the projections.
+And the D-line pass-rush proxy is built from the same sacks and takeaways that
+DEF production uses, so it could not add independent information anyway.
+
+Limits: the line proxies come from FantasyPros pressure and carry data, not
+grade-based sources, and only additive linear effects on the next season's
+points per game were tested.
+
+## How good is the shipped projection, and can history improve it?
+
+`uv run python -m fcc_model.history_experiment` runs the same style of test
+(next-season points per game from season N, leave-one-transition-out validation,
+bootstrap interval on the pooled error, fixed pass rule) against stronger
+baselines than "predict the average".
+
+**Persistence is a strong baseline.** Predicting "next year equals this year"
+beats the average by 35 to 43% at RB, WR and TE (intervals well above zero), but
+not at QB (3%, interval -17% to +22%).
+
+**The shipped fit does not beat persistence.** It lost to it at RB (-4%), WR (-1%)
+and TE (-10%, interval -17.5% to -2.3%), and only won at QB (+10%, interval
+including zero). Cause, found after the first run: `productionScore` is a
+rank-scaled score that correlates only 0.92 to 0.95 with points per game, so
+fitting on it throws information away. Fitting the same regression on raw points
+per game beats the shipped fit at RB (+6.7%, 2.3 to 11.0), WR (+7.6%, 4.2 to 10.7)
+and TE (+12.5%, 7.2 to 17.8), winning all four folds at each; QB is +1.4% (not
+distinguishable from zero). Against persistence, raw points per game is
+significantly better at WR (+6.6%) and positive but within noise at RB, TE and QB.
+The regression slopes show how much to shrink: about 0.77 to 0.79 at RB/WR/TE and
+0.52 at QB.
+
+**Nothing else clears the bar once raw points are used.** A touchdown-rate split
+added nothing (and overfit at QB). Opportunity (carries plus targets for RB,
+targets for WR/TE) looked strong against the shipped fit (+6.5% to +7.3%) but adds
+only +1.3%, +1.8% and -0.1% on top of raw points per game, all within noise, so it
+was compensating for the lossy score. A second season of history is positive in
+every raw-points comparison (+1% to +7%) but significant nowhere; in the
+pre-registered test only WR passed (+3.7%, interval 0.4 to 6.7), and it needs
+three consecutive qualified seasons, so n falls to 71 to 293.
+
+Limits: four held-out transitions, 125 to 523 pairs per position, 32
+pre-registered comparisons (so a lone pass is suggestive), and the post-hoc
+diagnostics were added after seeing results.
+
+**What changed as a result.** The projection now fits on raw points per game
+(the artifact records `"predictor": "fantasyPointsPerGame"`), not `productionScore`.
+Cross-validated improvement over the average rose at every position (QB 11.9 to
+13.2%, RB 41.1 to 45.1%, WR 34.1 to 39.2%, TE 31.1 to 39.8%). Order within a
+position is almost unchanged (rank correlation 0.999 or better, same top 12 and
+top 24), but projected levels moved: QB up about 6 points per season, WR down
+about 9, RB down about 5, TE down about 2, with slightly tighter floor/ceiling
+bands. The old fit also under-scaled TEs badly, so TE overall ranks improved
+(for example one elite TE moved from 212th to 79th). The global rank still sorts
+raw points across positions with no positional-value adjustment, which is why
+QBs fill the top 24; that is separate from this change.
 
 ## FantasyPros API access
 

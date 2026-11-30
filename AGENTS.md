@@ -1,6 +1,6 @@
 # fantasy-command-center
 
-Sleeper-first fantasy football command center (React + TypeScript + Vite): multi-league dashboards, Locker Room, Draft Room, and draft recommendations. A separate offline pipeline under `models/` builds player-ranking artifacts from FantasyPros CSVs; only hand-promoted files in `src/data/generated/` ship with the site.
+Sleeper-first fantasy football command center (React + TypeScript + Vite): multi-league dashboards, Locker Room, Draft Room, and draft recommendations. A separate offline pipeline under `models/` builds player-ranking artifacts from FantasyPros CSVs; only files that `fcc promote` writes into `src/data/generated/` ship with the site.
 
 ## Verify before you finish
 
@@ -22,22 +22,22 @@ After changing `models/fcc_model/`: `uv run pytest models/fcc_model/tests/ -q` (
 
 ## Commands
 
-| Command                                   | Purpose                                                       |
-| ----------------------------------------- | ------------------------------------------------------------- |
-| `npm run dev`                             | Local Vite dev server                                         |
-| `npm run preview`                         | Preview production build                                      |
-| `npm run lint` / `npm run lint:fix`       | ESLint                                                        |
-| `npm run format` / `npm run format:check` | Prettier                                                      |
-| `npm run deploy`                          | Build + `gh-pages` (manual; CI deploys on `main`)             |
-| `npm run data:check` … `data:promote`     | Offline model via `uv run fcc` — `models/notebooks/README.md` |
+| Command                                   | Purpose                                                     |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `npm run dev`                             | Local Vite dev server                                       |
+| `npm run preview`                         | Preview production build                                    |
+| `npm run lint` / `npm run lint:fix`       | ESLint                                                      |
+| `npm run format` / `npm run format:check` | Prettier                                                    |
+| `npm run deploy`                          | Build + `gh-pages` (manual; CI deploys on `main`)           |
+| `npm run data:build` / `data:gates`       | Full model pipeline / re-check gates — `models/PIPELINE.md` |
+| `npm run data:check` … `data:promote`     | Granular model stages via `uv run fcc` (debugging)          |
 
 Node version: `.nvmrc` (used by CI).
 
 ## Layout
 
 - **`src/`** — Application only (`tsconfig.json` `include`s `src`). Entry: `App.tsx` → `LeagueDashboard`. Sleeper: `src/providers/sleeper/`. Draft logic: `src/analysis/`, `src/strategy/`. Modules: `src/modules/draft-room/`, `locker-room/`, `film-room/`.
-- **`models/`** — Offline Python `fcc` model only; not part of the Vite bundle.
-- **`models/`** — Offline pipeline hub: [`models/README.md`](models/README.md).
+- **`models/`** — Offline Python `fcc` model only; not part of the Vite bundle. Hub: [`models/README.md`](models/README.md).
 - **`models/fcc_model/`** — Python package (`pyproject.toml` at repo root, `uv sync`, `fcc` CLI) + `tests/`.
 - **`models/notebooks/`** — Jupyter workbooks (repo-root `.venv`).
 - **`data/raw/`**, **`data/model/`** — Gitignored vendor + derived JSON; never commit.
@@ -68,8 +68,8 @@ Node version: `.nvmrc` (used by CI).
 ## Graph / orientation
 
 - Refresh: `graphify update .` (writes gitignored `graphify-out/`).
-- Pipeline design (target): `models/PIPELINE.md`.
+- Pipeline overview: `models/PIPELINE.md`.
 - Detailed ranking runbook: `models/player-ranking/README.md`.
-- Ingest contract: `models/ingest/fantasypros/README.md`, `data/README.md`.
+- Ingest contract: `models/fcc_model/ingest/README.md`, `data/README.md`.
 
 Graph code edges are thin until tree-sitter JS/TS parsers are installed for graphify — rely on README + source for module boundaries.

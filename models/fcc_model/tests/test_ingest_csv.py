@@ -1,4 +1,4 @@
-"""Port of models/ingest/fantasypros/csv.test.mjs."""
+"""FantasyPros CSV line and file parsing."""
 
 from fcc_model.ingest.csv import (
     parse_csv_line,

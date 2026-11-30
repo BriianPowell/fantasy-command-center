@@ -169,6 +169,7 @@ class ProjectionsArtifact(_Strict):
     floor_quantile: float
     ceiling_quantile: float
     assumed_games: int
+    predictor: str
     source: str
     positions: dict[str, PositionProjections]
 

@@ -13,8 +13,6 @@ export default [
       'node_modules',
       'coverage',
       'eslint.config.js',
-      '.venv-notebooks',
-      'models/.venv',
       '**/.venv/**',
     ],
   },

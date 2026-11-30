@@ -20,7 +20,7 @@ def calibration_fit_line(pairs: pd.DataFrame) -> tuple[float, float]:
     if pairs.empty:
         return 0.0, 0.0
     fit = linear_regression(
-        pairs["productionScore"].tolist(),
+        pairs["fppg"].tolist(),
         pairs["fppgNext"].tolist(),
     )
     return fit.intercept, fit.slope
@@ -39,25 +39,25 @@ def plot_calibration_grid(
             ax.set_title(f"{pos} (no pairs)")
             continue
         ax.scatter(
-            pairs["productionScore"],
+            pairs["fppg"],
             pairs["fppgNext"],
             alpha=0.35,
             s=18,
         )
         intercept, slope = calibration_fit_line(pairs)
-        xs = [pairs["productionScore"].min(), pairs["productionScore"].max()]
+        xs = [pairs["fppg"].min(), pairs["fppg"].max()]
         ys = [intercept + slope * x for x in xs]
         ax.plot(xs, ys, color="C1", linewidth=2, label="OLS")
         fit = linear_regression(
-            pairs["productionScore"].tolist(),
+            pairs["fppg"].tolist(),
             pairs["fppgNext"].tolist(),
         )
         ax.set_title(
             f"{pos} n={len(pairs)}  slope={round1(slope, 3)}  r²={round1(fit.r2, 3)}"
         )
-        ax.set_xlabel("productionScore (season N)")
+        ax.set_xlabel("FPPG (season N)")
         ax.set_ylabel("FPPG (season N+1)")
         ax.legend(loc="upper left", fontsize=8)
-    fig.suptitle("Calibration: score → next-year FPPG", y=1.02)
+    fig.suptitle("Calibration: FPPG → next-year FPPG", y=1.02)
     fig.tight_layout()
     return fig

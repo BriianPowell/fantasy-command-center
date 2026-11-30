@@ -1,4 +1,10 @@
-"""Point projection calibration."""
+"""Point projection calibration.
+
+The fit regresses next-season fantasy points per game on this season's fantasy
+points per game. It deliberately does not use `productionScore`: that score is
+rank-scaled (it correlates only ~0.92-0.95 with points per game), and fitting on it
+lost to plain persistence at RB/WR/TE (see `history_experiment.py`).
+"""
 
 from __future__ import annotations
 
@@ -20,6 +26,7 @@ FLOOR_QUANTILE = 0.2
 CEILING_QUANTILE = 0.8
 ASSUMED_GAMES = 17
 VALIDATED_POSITIONS = ["QB", "RB", "WR", "TE"]
+PREDICTOR = "fantasyPointsPerGame"
 
 
 def _analyze_position(
@@ -43,7 +50,7 @@ def _analyze_position(
             "trusted": False,
         }
 
-    xs = pairs["productionScore"].tolist()
+    xs = pairs["fppg"].tolist()
     ys = pairs["fppgNext"].tolist()
     overall = linear_regression(xs, ys)
 
@@ -57,15 +64,14 @@ def _analyze_position(
             continue
 
         fit = linear_regression(
-            train["productionScore"].tolist(),
+            train["fppg"].tolist(),
             train["fppgNext"].tolist(),
         )
         naive = mean(train["fppgNext"].tolist())
 
         actual = test["fppgNext"].tolist()
         predicted = [
-            fit.intercept + fit.slope * score
-            for score in test["productionScore"].tolist()
+            fit.intercept + fit.slope * score for score in test["fppg"].tolist()
         ]
         baseline_predicted = [naive] * len(actual)
 
@@ -132,7 +138,7 @@ def _project_latest_season(
     for _, player in candidates.iterrows():
         rate = max(
             0.0,
-            round1(fit["intercept"] + fit["slope"] * player["productionScore"], 1),
+            round1(fit["intercept"] + fit["slope"] * player[PREDICTOR], 1),
         )
         floor_rate = max(0.0, round1(rate + analysis["floorOffset"], 1))
         ceiling_rate = max(0.0, round1(rate + analysis["ceilingOffset"], 1))
@@ -173,6 +179,7 @@ def build_point_projections_from_scores(
         "floorQuantile": FLOOR_QUANTILE,
         "ceilingQuantile": CEILING_QUANTILE,
         "assumedGames": ASSUMED_GAMES,
+        "predictor": PREDICTOR,
         "source": "fcc_model (python)",
         "positions": positions,
     }

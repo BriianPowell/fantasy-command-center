@@ -41,6 +41,7 @@ def collect_score_transition_pairs(
                     "transition": transition,
                     "playerName": player_a["playerName"],
                     "productionScore": player_a["productionScore"],
+                    "fppg": player_a["fantasyPointsPerGame"],
                     "fppgNext": player_b["fantasyPointsPerGame"],
                 }
             )

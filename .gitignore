@@ -18,7 +18,6 @@ vite.config.js
 
 # Python model + notebooks (repo-root .venv)
 .venv/
-.venv-notebooks/
 **/__pycache__/
 **/.ipynb_checkpoints/
 

@@ -24,15 +24,18 @@ def _score_row(name: str, season: str, score: float, fppg: float, position="WR")
 
 
 def _linear_scores(n_players: int, *, position="WR") -> pd.DataFrame:
-    """Next-season FPPG is exactly 4 + 0.2 * this season's production score."""
+    """Next-season FPPG is exactly 3 + 0.5 * this season's FPPG.
+
+    `productionScore` is deliberately unrelated to FPPG: the fit must ignore it.
+    """
     rows = []
     for i in range(n_players):
         name = f"{position}-{i}"
-        score = 20.0 + 60.0 * i / max(n_players - 1, 1)
-        rows.extend(
-            _score_row(name, season, score, 4.0 + 0.2 * score, position)
-            for season in SEASONS
-        )
+        fppg = 6.0 + 14.0 * i / max(n_players - 1, 1)
+        junk_score = float((i * 37) % 100)
+        for season in SEASONS:
+            rows.append(_score_row(name, season, junk_score, fppg, position))
+            fppg = 3.0 + 0.5 * fppg
     return pd.DataFrame(rows)
 
 
@@ -52,6 +55,7 @@ def test_transition_pairs_join_same_player_to_next_season():
     pairs = collect_score_transition_pairs(scores, "WR", ["2022", "2023"])
     assert pairs["playerName"].tolist() == ["A"]
     assert pairs["productionScore"].tolist() == [50.0]
+    assert pairs["fppg"].tolist() == [10.0]
     assert pairs["fppgNext"].tolist() == [12.0]
 
 
@@ -70,11 +74,34 @@ def test_transition_pairs_ignore_unqualified_and_other_positions():
 def test_fit_recovers_line_and_is_trusted():
     artifact = build_point_projections_from_scores(_linear_scores(40), SEASONS)
     wr = artifact["positions"]["WR"]
-    assert wr["fit"]["slope"] == pytest.approx(0.2, abs=1e-3)
-    assert wr["fit"]["intercept"] == pytest.approx(4.0, abs=1e-3)
+    assert wr["fit"]["slope"] == pytest.approx(0.5, abs=1e-3)
+    assert wr["fit"]["intercept"] == pytest.approx(3.0, abs=1e-3)
     assert wr["fit"]["r2"] == pytest.approx(1.0, abs=1e-3)
     assert wr["n"] >= MIN_OBSERVATIONS
     assert wr["trusted"] is True
+
+
+def test_fit_uses_points_per_game_not_production_score():
+    scores = _linear_scores(40)
+    scrambled = scores.assign(
+        productionScore=scores["productionScore"][::-1].to_numpy()
+    )
+    original = build_point_projections_from_scores(scores, SEASONS)
+    other = build_point_projections_from_scores(scrambled, SEASONS)
+    assert original["predictor"] == "fantasyPointsPerGame"
+    for position in ("WR",):
+        assert (
+            original["positions"][position]["fit"]
+            == other["positions"][position]["fit"]
+        )
+        rates = [
+            row["projectedFantasyPointsPerGame"]
+            for row in original["positions"][position]["projections"]
+        ]
+        assert rates == [
+            row["projectedFantasyPointsPerGame"]
+            for row in other["positions"][position]["projections"]
+        ]
 
 
 def test_cv_gate_beats_naive_baseline_on_majority_of_folds():
