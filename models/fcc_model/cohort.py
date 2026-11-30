@@ -6,7 +6,7 @@ from typing import Any
 
 import pandas as pd
 
-from .promote import build_app_artifacts
+from .promote import build_app_artifacts, replacement_levels
 from .stats import round1
 
 
@@ -29,7 +29,8 @@ def build_model_cohort(
 ) -> pd.DataFrame:
     """One row per qualified vendor player.
 
-    Carries scores, projections, and global/position rank.
+    Carries scores, projections, and global/position rank. `modelRank` orders by
+    value over replacement (see `promote.replacement_levels`), not raw points.
     """
     cohort = scores[
         (scores["season"] == season) & (scores["qualified"].astype(bool))
@@ -62,7 +63,24 @@ def build_model_cohort(
         .map(lambda v: round1(float(v), 1))
     )
 
-    cohort = cohort.sort_values("sortPoints", ascending=False).reset_index(drop=True)
+    # Same ordering as the exported global rank: value over replacement.
+    levels = replacement_levels(
+        [
+            {"position": position, "sort_points": points}
+            for position, points in zip(
+                cohort["position"], cohort["sortPoints"], strict=True
+            )
+        ]
+    )
+    cohort["valueOverReplacement"] = [
+        round1(points - levels.get(position, 0.0), 1)
+        for position, points in zip(
+            cohort["position"], cohort["sortPoints"], strict=True
+        )
+    ]
+    cohort = cohort.sort_values("valueOverReplacement", ascending=False).reset_index(
+        drop=True
+    )
     cohort["modelRank"] = range(1, len(cohort) + 1)
 
     if sleeper_index is not None and scores_artifact is not None:
