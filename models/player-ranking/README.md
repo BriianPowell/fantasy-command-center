@@ -294,7 +294,7 @@ the age result, WR is the one position where extra signal shows up.
 ## Vegas implied totals (#41)
 
 `uv run fcc fetch-games --seasons 2021,2022,2023,2024,2025` downloads the free
-nflverse `nfldata` `games.csv` (closing spread and total for every game, no API key),
+nflverse `schedules` release `games.csv` (updated daily in season; closing spread and total for every game, no API key),
 caches it under `data/raw/nflverse/` (gitignored like every vendor snapshot), and
 writes `data/model/team_implied_totals.json`: 32 teams per season with the average and
 the week-1 implied team total (`home = (total + spread) / 2`, `away = (total - spread)

@@ -1,6 +1,7 @@
 """nflverse game lines -> team-season implied totals (#41).
 
-Source: the `nflverse/nfldata` project's `games.csv` (one row per game, with the
+Source: the `schedules` release of `nflverse/nflverse-data` (`games.csv`, refreshed
+daily in season; same columns as the older `nfldata` file; one row per game, with the
 closing `spread_line` and `total_line`). It is free and needs no key. The raw file is
 cached under `data/raw/nflverse/` and, like every vendor snapshot, is gitignored.
 Attribute the nflverse project when presenting anything derived from it, and check
@@ -25,7 +26,9 @@ from typing import Any
 
 from .paths import DATA_RAW
 
-GAMES_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
+GAMES_URL = (
+    "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv"
+)
 CACHE_PATH = DATA_RAW / "nflverse" / "games.csv"
 
 # nflverse team code -> FantasyPros team code (the only two that differ).
@@ -108,7 +111,7 @@ def build_implied_totals_artifact(
 ) -> dict[str, Any]:
     return {
         "generatedAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
-        "source": "nflverse/nfldata games.csv",
+        "source": "nflverse/nflverse-data schedules games.csv",
         "sourceUrl": GAMES_URL,
         "seasons": seasons,
         "records": team_implied_totals(games, seasons),
