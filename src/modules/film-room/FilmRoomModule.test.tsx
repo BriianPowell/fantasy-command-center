@@ -143,4 +143,65 @@ describe('FilmRoomModule', () => {
     expect(screen.getByText('Trending Receiver')).toBeInTheDocument()
     expect(screen.getByText('345 adds')).toBeInTheDocument()
   })
+
+  it('shows waiver targets only for free agents in this league', () => {
+    const signal = {
+      name: 'Waiver Back',
+      opportunityDelta: 5,
+      opportunityRank: 1,
+      playerId: '00-1',
+      position: 'RB' as const,
+      recentGames: 3,
+      recentOpportunityPerGame: 14,
+      recentPprPerGame: 11,
+      sleeperId: 'free-rb',
+      team: 'DEN',
+    }
+
+    render(
+      <FilmRoomModule
+        data={{
+          ...baseLeagueData,
+          weekly: {
+            matchups: [],
+            transactions: [],
+            trendingAdds: [],
+            waiverSignals: {
+              generatedAt: '2026-12-02T00:00:00Z',
+              records: [
+                signal,
+                { ...signal, name: 'Rostered Back', sleeperId: 'starter-qb' },
+              ],
+              season: '2026',
+              source: 'nflverse (nflreadpy), CC-BY 4.0',
+              throughWeek: 12,
+              windowWeeks: 3,
+            },
+            week: 12,
+          },
+        }}
+        isMinimized={false}
+        onToggleMinimized={vi.fn()}
+        selectedTeamId="team-1"
+      />
+    )
+
+    expect(screen.getByText('Waiver Back')).toBeInTheDocument()
+    expect(screen.getByText('+5.0 touches/g')).toBeInTheDocument()
+    expect(screen.queryByText('Rostered Back')).not.toBeInTheDocument()
+    expect(screen.getByText(/CC-BY 4.0/)).toBeInTheDocument()
+  })
+
+  it('hides the waiver section when no signals were published', () => {
+    render(
+      <FilmRoomModule
+        data={baseLeagueData}
+        isMinimized={false}
+        onToggleMinimized={vi.fn()}
+        selectedTeamId="team-1"
+      />
+    )
+
+    expect(screen.queryByText('Waiver: Rising Usage')).not.toBeInTheDocument()
+  })
 })

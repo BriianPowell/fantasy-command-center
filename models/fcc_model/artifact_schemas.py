@@ -348,10 +348,44 @@ class ImpliedTotalsArtifact(_Strict):
     records: list[TeamImpliedTotal]
 
 
+class WaiverSignal(_Strict):
+    player_id: str
+    sleeper_id: str
+    name: str
+    position: str
+    team: str
+    season_games: int
+    recent_games: int
+    opportunity_rank: int
+    recent_opportunity_per_game: float
+    prior_opportunity_per_game: float | None = None
+    opportunity_delta: float | None = None
+    recent_ppr_per_game: float
+    season_ppr_per_game: float
+    recent_target_share: float | None = None
+    recent_wopr: float | None = None
+    recent_snap_share: float | None = None
+    prior_snap_share: float | None = None
+    snap_share_delta: float | None = None
+    recent_expected_ppr_per_game: float | None = None
+    points_over_expected: float | None = None
+
+
+class WaiverSignalsArtifact(_Strict):
+    generated_at: str
+    source: str
+    season: str
+    through_week: int
+    window_weeks: int
+    record_count: int
+    records: list[WaiverSignal]
+
+
 # --- registry ---------------------------------------------------------------
 
 ARTIFACT_MODELS: dict[str, type[BaseModel]] = {
     "historical_player_seasons.json": HistoricalSeasonsArtifact,
+    "historical_player_seasons_nflverse.json": HistoricalSeasonsArtifact,
     "advanced_player_rows.json": AdvancedRowsArtifact,
     "ingest_manifest.json": IngestManifestArtifact,
     "player_production_scores.json": ScoresArtifact,
@@ -362,6 +396,7 @@ ARTIFACT_MODELS: dict[str, type[BaseModel]] = {
     "correlations.json": CorrelationsArtifact,
     "app_promote_match_report.json": PromoteMatchReportArtifact,
     "team_implied_totals.json": ImpliedTotalsArtifact,
+    "waiver_signals.json": WaiverSignalsArtifact,
 }
 
 

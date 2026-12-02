@@ -17,6 +17,11 @@ import type {
   Player,
   TrendingPlayer,
 } from '../../domain/types'
+import {
+  buildWaiverTargets,
+  type WaiverTarget,
+  type WaiverTargetLists,
+} from '../../domain/waiverSignals'
 
 interface FilmRoomModuleProps {
   data: NormalizedLeagueData
@@ -62,6 +67,9 @@ export function FilmRoomModule({
     (team) => team.id === opponentMatchup?.teamId
   )
   const startSitSignals = buildStartSitSignals(selectedMatchup, playersById)
+  const waiverTargets = weekly?.waiverSignals
+    ? buildWaiverTargets(weekly.waiverSignals, rosteredPlayerIds)
+    : undefined
   const freeAgentTargets = buildFreeAgentTargets({
     playersById,
     rosteredPlayerIds,
@@ -146,7 +154,70 @@ export function FilmRoomModule({
           </FilmRoomSection>
         </div>
       ) : null}
+
+      {!isMinimized && weekly?.waiverSignals && waiverTargets ? (
+        <WaiverTargets
+          lists={waiverTargets}
+          source={weekly.waiverSignals.source}
+          throughWeek={weekly.waiverSignals.throughWeek}
+          windowWeeks={weekly.waiverSignals.windowWeeks}
+        />
+      ) : null}
     </section>
+  )
+}
+
+function WaiverTargets({
+  lists,
+  source,
+  throughWeek,
+  windowWeeks,
+}: {
+  lists: WaiverTargetLists
+  source: string
+  throughWeek: number
+  windowWeeks: number
+}) {
+  return (
+    <div className="film-room-waiver">
+      <div className="film-room-waiver-grid">
+        <FilmRoomSection
+          emptyText="No free agents are gaining usage right now."
+          title="Waiver: Rising Usage"
+        >
+          {lists.rising.map((target) => (
+            <WaiverTargetTile key={target.signal.sleeperId} target={target} />
+          ))}
+        </FilmRoomSection>
+        <FilmRoomSection
+          emptyText="No free agents are scoring well below their usage."
+          title="Waiver: Due for a Bounce"
+        >
+          {lists.usageAheadOfScoring.map((target) => (
+            <WaiverTargetTile key={target.signal.sleeperId} target={target} />
+          ))}
+        </FilmRoomSection>
+      </div>
+      <p className="film-room-waiver-note">
+        Weeks {Math.max(1, throughWeek - windowWeeks + 1)}-{throughWeek} versus
+        earlier weeks, PPR points. {source}.
+      </p>
+    </div>
+  )
+}
+
+function WaiverTargetTile({ target }: { target: WaiverTarget }) {
+  const { signal } = target
+
+  return (
+    <PlayerReferenceTile
+      className={getPositionClass(signal.position)}
+      leadingLabel={<SlotBadge slotLabel={signal.position} />}
+      meta={target.meta}
+      playerName={signal.name}
+      trailingLabel={target.trailingLabel}
+      variant="compact"
+    />
   )
 }
 

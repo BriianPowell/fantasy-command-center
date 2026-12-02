@@ -16,6 +16,9 @@ vite.config.js
 /data/model/*
 !/data/model/README.md
 
+# Weekly waiver signals are built in CI (nflverse data), not committed.
+/public/data/
+
 # Python model + notebooks (repo-root .venv)
 .venv/
 **/__pycache__/

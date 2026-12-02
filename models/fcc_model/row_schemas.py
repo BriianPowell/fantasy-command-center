@@ -31,6 +31,8 @@ class HistoricalPlayerSeason(CamelModel):
     """One player-season from a FantasyPros statistics report."""
 
     player_name: str = Field(min_length=1)
+    # Stable vendor id; only the nflverse source supplies it (FantasyPros has none).
+    player_id: str | None = None
     team: str | None = None
     position: Position
     season: str = Field(pattern=SEASON_PATTERN)

@@ -53,6 +53,7 @@ Import `SeasonModelConfig` from **`fcc_model.config`**, gates from **`fcc_model.
 | ----------------------------- | ---------------------------------- |
 | `model_player_explorer.ipynb` | Cohort view + promote              |
 | `season_model_workbook.ipynb` | Gates, pipeline, calibration plots |
+| `model_backtest.ipynb`        | Projection vs actual per player    |
 
 ```sh
 uv run pytest models/fcc_model/tests/

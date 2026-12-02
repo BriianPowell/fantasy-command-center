@@ -1,3 +1,5 @@
+import type { WaiverSignals } from './waiverSignals'
+
 export type Position =
   'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF' | 'DB' | 'DL' | 'LB' | 'IDP'
 
@@ -109,6 +111,8 @@ export interface WeeklyLeagueData {
   matchups: LeagueMatchup[]
   transactions: LeagueTransaction[]
   trendingAdds: TrendingPlayer[]
+  /** Weekly usage trends built in CI; absent until the first build publishes. */
+  waiverSignals?: WaiverSignals
   week: number
 }
 

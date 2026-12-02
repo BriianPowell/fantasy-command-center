@@ -441,3 +441,44 @@ scraping and automated extraction. It also isn't needed: the advanced exports
 already supply pass-protection, run-blocking, and pass-rush proxies for every
 season we have. If you ever want PFF grades in the model, copy them in by hand
 under `data/raw/pff/<season>-*.md`.
+
+## nflverse as a player-season source
+
+`uv run fcc fetch-nflverse --seasons 2021,2022,2023,2024,2025 --compare` pulls regular
+season player totals through `nflreadpy` (the official nflverse Python package; free,
+no key) and writes `data/model/historical_player_seasons_nflverse.json`, the same
+records the FantasyPros importer produces plus a stable `playerId` (gsis id, which
+Sleeper also carries). The pipeline does not read this file yet; `--compare` is the
+check to run before switching.
+
+Scoring: nflverse `fantasy_points` charges 2 per interception, FantasyPros charges 1
+(fitted from the data: 4.0 per passing TD, -1 per INT, -2 per lost fumble, nothing
+else differs). One point per interception is added back, after which nflverse matches
+FantasyPros to a mean absolute difference of 0.02 to 0.37 season points per position
+(2021-2025), and the FantasyPros top-N (QB 24, RB 48, WR 60, TE 24) is reproduced
+almost exactly (every QB, RB and TE top-N matches except one RB in 2022; WR misses at
+most 1). A few large single-player gaps remain (for example a 31-point RB difference in 2022) and have not been traced. Names are compared without Jr./Sr./III suffixes.
+
+Not covered: kickers (nflverse reports no fantasy points for them) and team defenses
+(a separate team file). Those stay on FantasyPros until their own adapters exist.
+
+### Twenty seasons of history (`long_history`)
+
+`uv run python -m fcc_model.long_history_experiment` re-runs the age and second-season
+questions on nflverse 2006-2025 (19 transitions, 11,181 player-seasons), with the same
+reference as before (next-season points per game regressed on this season's, per
+position). Under the pre-registered rule (beat the reference in at least folds - 1
+transitions, gain at least 1%, bootstrap 95% CI excludes zero) **nothing passes**, but
+the rule was set for about 4 transitions and is very strict at 18-19. Effects whose
+interval excludes zero:
+
+| Challenger                           | QB                 | RB                  | WR                 | TE                 |
+| ------------------------------------ | ------------------ | ------------------- | ------------------ | ------------------ |
+| second season (fppg + previous fppg) | +2.8% (0.3 to 5.3) | +1.5% (0.2 to 2.8)  | +3.3% (1.8 to 4.9) | +2.3% (0.5 to 4.2) |
+| age, linear                          | -0.2%              | +1.1% (-0.0 to 2.3) | +2.4% (1.4 to 3.3) | +0.5%              |
+| age, quadratic                       | -0.4%              | +1.2% (-0.0 to 2.4) | +2.6% (1.7 to 3.6) | +1.0% (0.1 to 1.9) |
+
+Fold wins are the weak spot (WR second season wins 14 of 18 transitions, WR age 16 of
+19). Reading these as "WR and probably a second season help, age at QB does not" is
+reasonable, but any rule that scales the fold-win requirement to the number of folds
+would be chosen after seeing these results, so it is post-hoc. Nothing has been shipped.

@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Weekly refresh of the Film Room waiver signals. nflverse publishes the finished
+  # week's stats late Tuesday to early Wednesday UTC, so run Wednesday afternoon.
+  schedule:
+    - cron: '0 14 * * 3'
 
 permissions:
   contents: read
@@ -29,6 +33,18 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      # Never blocks a deploy: without the file, Film Room just hides the signals.
+      - name: Build weekly waiver signals
+        continue-on-error: true
+        run: |
+          season=$(date -u +%Y)
+          if [ "$(date -u +%m)" -lt 3 ]; then season=$((season - 1)); fi
+          uv sync --no-dev
+          uv run fcc waiver-signals --season "$season" --out public/data/waiver_signals.json
 
       - name: Lint
         run: npm run lint

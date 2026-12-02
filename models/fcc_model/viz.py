@@ -69,3 +69,37 @@ def plot_global_rank_strip(cohort: pd.DataFrame, *, top_n: int = 40) -> plt.Figu
     ax.set_title(f"Global model order (top {len(sub)})")
     fig.tight_layout()
     return fig
+
+
+def plot_tier_ladder(
+    tiered: pd.DataFrame, position: str, *, top_n: int = 30
+) -> plt.Figure:
+    """Projected points per player, colored by tier, so the steps are visible."""
+    sub = tiered[tiered["position"] == position].sort_values("positionPoolRank")
+    sub = sub.head(top_n)
+    if sub.empty:
+        fig, ax = plt.subplots(figsize=(8, 3))
+        ax.set_title(f"{position}: no players")
+        return fig
+
+    fig, ax = plt.subplots(figsize=(10, max(4, len(sub) * 0.24)))
+    colors = plt.get_cmap("tab10")
+    y = list(range(len(sub)))
+    ax.barh(
+        y,
+        sub["sortPoints"],
+        color=[colors((int(t) - 1) % 10) for t in sub["projectionTier"]],
+    )
+    ax.set_yticks(y)
+    ax.set_yticklabels(
+        [
+            f"T{row.projectionTier}  {row.playerName} ({row.team})"
+            for row in sub.itertuples()
+        ],
+        fontsize=8,
+    )
+    ax.invert_yaxis()
+    ax.set_xlabel("projected points")
+    ax.set_title(f"{position} tiers (top {len(sub)})")
+    fig.tight_layout()
+    return fig

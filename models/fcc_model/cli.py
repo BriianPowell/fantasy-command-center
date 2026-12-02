@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from pathlib import Path
 
+from fcc_model.artifact_schemas import validate_artifact
 from fcc_model.config import SeasonModelConfig
 from fcc_model.correlations import MIN_OBSERVATIONS, build_correlations
 from fcc_model.fetch_fantasypros import run_fetch
@@ -18,6 +21,13 @@ from fcc_model.io import (
     write_json_artifact,
 )
 from fcc_model.nflverse import build_implied_totals_artifact, load_games
+from fcc_model.nflverse_ingest import (
+    build_artifact as build_nflverse_artifact,
+)
+from fcc_model.nflverse_ingest import (
+    compare_sources,
+    fetch_player_stats,
+)
 from fcc_model.pipeline import run_build
 from fcc_model.pipeline_stages import PipelineError
 from fcc_model.profiles import build_team_profile_artifacts
@@ -25,6 +35,8 @@ from fcc_model.projections import build_point_projections_from_scores
 from fcc_model.promote import promote_to_prod
 from fcc_model.runbook import evaluate_build_gates, gates_summary
 from fcc_model.scores import build_scores_from_historical
+from fcc_model.waiver_signals import build_artifact as build_waiver_artifact
+from fcc_model.waiver_signals import fetch_inputs as fetch_waiver_inputs
 from fcc_model.weights import build_production_weights_artifact
 
 
@@ -70,6 +82,35 @@ def cmd_fetch_games(args: argparse.Namespace) -> int:
     artifact = build_implied_totals_artifact(games, seasons)
     path = write_json_artifact("team_implied_totals.json", artifact)
     print(f"Wrote {path} ({len(artifact['records'])} team-seasons)")
+    return 0
+
+
+def cmd_fetch_nflverse(args: argparse.Namespace) -> int:
+    seasons = [int(season) for season in _parse_seasons(args.seasons)]
+    artifact = build_nflverse_artifact(fetch_player_stats(seasons), seasons)
+    path = write_json_artifact("historical_player_seasons_nflverse.json", artifact)
+    print(f"Wrote {path} ({artifact['recordCount']} player-seasons)")
+    if args.compare:
+        fantasypros = load_json_artifact("historical_player_seasons.json")["records"]
+        table = compare_sources(artifact["records"], fantasypros)
+        print(table.to_string(index=False))
+    return 0
+
+
+def cmd_waiver_signals(args: argparse.Namespace) -> int:
+    artifact = build_waiver_artifact(fetch_waiver_inputs(args.season), args.season)
+    if args.out:
+        validate_artifact("waiver_signals.json", artifact)
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(f"{json.dumps(artifact, indent=2)}\n", encoding="utf-8")
+        path = str(out)
+    else:
+        path = write_json_artifact("waiver_signals.json", artifact)
+    print(
+        f"Wrote {path} ({artifact['recordCount']} players, "
+        f"through week {artifact['throughWeek']})"
+    )
     return 0
 
 
@@ -347,6 +388,28 @@ def build_parser() -> argparse.ArgumentParser:
         "--refresh", action="store_true", help="Re-download the games.csv cache"
     )
     p_games.set_defaults(func=cmd_fetch_games)
+
+    p_nfl = sub.add_parser(
+        "fetch-nflverse",
+        help="nflverse QB/RB/WR/TE season stats → side artifact (nflverse suffix)",
+    )
+    p_nfl.add_argument("--seasons", required=True, help="Comma-separated")
+    p_nfl.add_argument(
+        "--compare",
+        action="store_true",
+        help="Compare against the imported FantasyPros seasons",
+    )
+    p_nfl.set_defaults(func=cmd_fetch_nflverse)
+
+    p_waiver = sub.add_parser(
+        "waiver-signals",
+        help="Weekly nflverse usage trends for the Film Room waiver view",
+    )
+    p_waiver.add_argument("--season", type=int, required=True)
+    p_waiver.add_argument(
+        "--out", help="Write here instead of data/model (for the site build)"
+    )
+    p_waiver.set_defaults(func=cmd_waiver_signals)
 
     p_check = sub.add_parser("check", help="Validate FantasyPros CSVs before import")
     p_check.add_argument(

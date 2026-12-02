@@ -14,6 +14,7 @@ import type {
 } from './domain/types'
 import { loadNflTeamByeWeeks } from './providers/schedule/nflScheduleApi'
 import { SleeperProvider } from './providers/sleeper/SleeperProvider'
+import { loadWaiverSignals } from './providers/waiverSignalsProvider'
 import {
   loadActiveDashboardId,
   loadMinimizedModules,
@@ -423,6 +424,9 @@ async function loadWeeklyLeagueData(
     warnings.push(`Trending adds: ${readError(caughtError)}`)
   }
 
+  // Never warns: before the first weekly build there is simply no file.
+  const waiverSignals = await loadWaiverSignals()
+
   const leagueResults = await Promise.allSettled(
     leagues.map(async (league) => {
       const [matchups, transactions] = await Promise.all([
@@ -436,6 +440,7 @@ async function loadWeeklyLeagueData(
           matchups,
           transactions,
           trendingAdds,
+          waiverSignals,
           week,
         },
       }
