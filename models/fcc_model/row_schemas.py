@@ -83,3 +83,14 @@ class AdvancedPlayerRow(CamelModel):
     receiving_yards: float | None = None
     targets: float | None = None
     target_share: float | None = None
+
+    # Opportunity and efficiency columns (issue #39).
+    air_yards: float | None = None
+    yards_after_catch: float | None = None
+    broken_tackles: float | None = None
+    catchable_targets: float | None = None
+    drops: float | None = None
+    red_zone_targets: float | None = None
+    deep_passes20: float | None = None
+    poor_throws: float | None = None
+    red_zone_attempts: float | None = None

@@ -8,20 +8,26 @@ from typing import Any
 
 from .paths import DATA_MODEL
 
-# Minimum set before promote (full chain; see notebooks/README.md).
+# Minimum set before promote (see PIPELINE.md).
 PIPELINE_ARTIFACTS: tuple[str, ...] = (
     "historical_player_seasons.json",
     "ingest_manifest.json",
-    "advanced_player_rows.json",
-    "team_oline_profiles.json",
-    "team_dline_profiles.json",
     "player_production_scores.json",
-    "correlations.json",
     "production_weight_validation.json",
     "point_projections.json",
 )
 
+# Built only when the optional advanced reports are imported (context experiments;
+# the shipped rankings and projections do not read them).
+ADVANCED_ARTIFACTS: tuple[str, ...] = (
+    "advanced_player_rows.json",
+    "team_oline_profiles.json",
+    "team_dline_profiles.json",
+    "correlations.json",
+)
+
 OPTIONAL_ARTIFACTS: tuple[str, ...] = (
+    *ADVANCED_ARTIFACTS,
     "app_promote_match_report.json",
     "pipeline_manifest.json",
 )

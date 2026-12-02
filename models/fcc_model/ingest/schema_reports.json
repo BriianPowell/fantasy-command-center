@@ -291,7 +291,7 @@
       "kind": "advanced",
       "token": "QB",
       "position": "QB",
-      "required": true,
+      "required": false,
       "rows": {
         "min": 40,
         "max": 150
@@ -333,7 +333,11 @@
             "sacksTaken": 16,
             "knockdowns": 17,
             "hurries": 18,
-            "blitzes": 19
+            "blitzes": 19,
+            "airYards": 8,
+            "deepPasses20": 11,
+            "poorThrows": 20,
+            "redZoneAttempts": 22
           }
         }
       ]
@@ -343,7 +347,7 @@
       "kind": "advanced",
       "token": "RB",
       "position": "RB",
-      "required": true,
+      "required": false,
       "rows": {
         "min": 70,
         "max": 280
@@ -384,7 +388,11 @@
             "yardsBeforeContact": 6,
             "yardsBeforeContactPerAttempt": 7,
             "yardsAfterContact": 8,
-            "yardsAfterContactPerAttempt": 9
+            "yardsAfterContactPerAttempt": 9,
+            "brokenTackles": 10,
+            "receptions": 20,
+            "targets": 21,
+            "redZoneTargets": 22
           }
         }
       ]
@@ -435,7 +443,13 @@
             "receptions": 3,
             "receivingYards": 4,
             "targets": 15,
-            "targetShare": 16
+            "targetShare": 16,
+            "airYards": 8,
+            "yardsAfterCatch": 10,
+            "brokenTackles": 14,
+            "catchableTargets": 17,
+            "drops": 18,
+            "redZoneTargets": 19
           }
         }
       ]
@@ -486,7 +500,13 @@
             "receptions": 3,
             "receivingYards": 4,
             "targets": 15,
-            "targetShare": 16
+            "targetShare": 16,
+            "airYards": 8,
+            "yardsAfterCatch": 10,
+            "brokenTackles": 14,
+            "catchableTargets": 17,
+            "drops": 18,
+            "redZoneTargets": 19
           }
         }
       ]

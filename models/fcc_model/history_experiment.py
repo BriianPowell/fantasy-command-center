@@ -88,7 +88,13 @@ def season_table(scores: pd.DataFrame, records: list[dict[str, Any]]) -> pd.Data
 
 
 def build_pairs(
-    table: pd.DataFrame, seasons: list[str], position: str, *, with_prev: bool
+    table: pd.DataFrame,
+    seasons: list[str],
+    position: str,
+    *,
+    with_prev: bool,
+    extra: tuple[str, ...] = (),
+    next_extra: tuple[str, ...] = (),
 ) -> pd.DataFrame:
     """Season N -> N+1 pairs; with `with_prev`, only players also qualified in N-1."""
     qualified = (
@@ -117,6 +123,11 @@ def build_pairs(
                 "td_ppg": float(now["td_ppg"]),
                 "opp_pg": float(now["opp_pg"]),
                 "fppgNext": float(qualified.loc[(name, following)]["fppg"]),
+                **{column: float(now[column]) for column in extra},
+                **{
+                    f"next_{column}": float(qualified.loc[(name, following)][column])
+                    for column in next_extra
+                },
             }
             if with_prev:
                 before = qualified.loc[(name, previous)]

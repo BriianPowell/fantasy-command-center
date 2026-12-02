@@ -68,8 +68,17 @@ def stage_load_context(config: SeasonModelConfig) -> dict[str, Any]:
     )
 
 
+def _skipped(name: str) -> StageResult:
+    return StageResult(
+        name=name,
+        meta={"skipped": True, "reason": "no advanced reports imported"},
+    )
+
+
 def stage_profiles(config: SeasonModelConfig, data: dict[str, Any]) -> StageResult:
     del config  # seasons already enforced via data
+    if not data["advanced"]:
+        return _skipped("profiles")
     if data["errorCount"] > 0:
         raise PipelineError(
             f"{data['errorCount']} validation error(s) in season data — "
@@ -112,6 +121,8 @@ def stage_scores(config: SeasonModelConfig) -> StageResult:
 
 def stage_correlations(config: SeasonModelConfig, data: dict[str, Any]) -> StageResult:
     del config
+    if not data["advanced"]:
+        return _skipped("correlations")
     scores_artifact = load_json_artifact("player_production_scores.json")
     missing = [
         s for s in data["seasons"] if s not in (scores_artifact.get("seasons") or [])

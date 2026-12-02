@@ -37,8 +37,10 @@ committed — see `data/raw/README.md`.
 
 ## Yearly runbook
 
-Once a season ends, download the ten exports, drop them in a new season
-folder, and run:
+Once a season ends, download the six statistics exports (QB, RB, WR, TE, K, DST),
+drop them in a new season folder, and run. The four advanced-stats exports are
+optional: only the context profiles, correlations and experiments read them, and
+when they are missing those stages are skipped:
 
 ```
 npm run data:check          # validate before importing anything
@@ -253,6 +255,73 @@ two prior qualified seasons (for example 62 of 122 RBs), so a two-season model w
 need a one-season fallback for the rest and would improve average error by roughly
 1.5% across the board. Revisit when 2026 adds a fourth transition and a larger
 three-season sample.
+
+## Opportunity metrics (#39)
+
+The advanced reports carry columns that were never parsed. They are now mapped in
+`ingest/schema_reports.json` (headers and row-count bounds unchanged, so existing
+validation is untouched): receiving air yards, yards after catch, broken tackles,
+catchable targets, drops and red-zone targets (WR/TE); broken tackles, receptions,
+targets and red-zone targets (RB); air yards, deep passes of 20+, poor throws and
+red-zone attempts (QB). `opportunity.py` turns them into per-player-season metrics:
+WOPR (`1.5 * target share + 0.7 * air-yards share`), air-yards share (of the team's
+quarterback air yards), red-zone target share (of the team's WR/TE/RB red-zone
+targets), broken-tackle rate, and QB air yards per attempt, deep-pass rate and
+red-zone attempts per game. Shares are clipped to [0, 1] because a traded player is
+listed under one team.
+
+`uv run python -m fcc_model.opportunity_experiment` adds each metric to the shipped
+fit and compares on identical held-out pairs, same pre-registered rule as the other
+experiments, 16 comparisons:
+
+| Position | Spec        | Gain, 95% CI              | Helps |
+| -------- | ----------- | ------------------------- | ----- |
+| WR       | WOPR        | **3.1% (0.4 to 5.7)**     | yes   |
+| WR       | air share   | **2.4% (0.04 to 4.7)**    | yes   |
+| WR       | red-zone    | 0.5% (-1.0 to 2.2)        | no    |
+| WR       | broken tkl  | -0.6% (-1.4 to -0.04)     | no    |
+| WR       | WOPR+RZ+BRK | 2.3% (-0.7 to 5.3)        | no    |
+| TE       | any (5)     | -0.1% to 3.9%, CIs span 0 | no    |
+| RB       | any (3)     | -0.5% to -0.2%            | no    |
+| QB       | any (3)     | -1.3% to 0.6%             | no    |
+
+Only WR WOPR and WR air share pass, and they are one finding (WOPR contains air
+share), with lower bounds barely above zero, out of 16 tests. Red-zone share and
+broken-tackle rate add nothing anywhere. Not added to the model or the production
+score: the gain at WR is about 0.05 points per game of average error. Consistent with
+the age result, WR is the one position where extra signal shows up.
+
+## Vegas implied totals (#41)
+
+`uv run fcc fetch-games --seasons 2021,2022,2023,2024,2025` downloads the free
+nflverse `nfldata` `games.csv` (closing spread and total for every game, no API key),
+caches it under `data/raw/nflverse/` (gitignored like every vendor snapshot), and
+writes `data/model/team_implied_totals.json`: 32 teams per season with the average and
+the week-1 implied team total (`home = (total + spread) / 2`, `away = (total - spread)
+/ 2`; nflverse `JAX` and `LA` map to FantasyPros `JAC` and `LAR`). Attribute the
+nflverse project and check its current license terms before redistributing lines; the
+file is not committed. This replaces the paid odds feed the issue assumed, with one
+limit: lines are only posted close to kickoff, so there are no true preseason totals
+(those need season win totals).
+
+`uv run python -m fcc_model.vegas_experiment` tests two signals separately and
+together against the shipped fit (same held-out rule as the other experiments, 12
+comparisons): `lagged` (the team's average implied total in the season predicted
+from) and `week1` (the next-season team's week-1 total, a preseason proxy only usable
+days before kickoff).
+
+| Position | Lagged            | Week 1             | Both              |
+| -------- | ----------------- | ------------------ | ----------------- |
+| QB       | -3.2% (-6.4, 0.0) | 0.8% (-3.5, 4.9)   | -2.5% (-6.9, 2.3) |
+| RB       | 0.6% (-0.7, 1.8)  | -0.3% (-0.6, 0.0)  | 0.1% (-1.3, 1.6)  |
+| WR       | -0.1% (-0.5, 0.3) | -0.6% (-1.0, -0.1) | -0.5% (-1.0, 0.0) |
+| TE       | -0.3% (-0.7, 0.2) | -0.4% (-1.2, 0.3)  | -0.6% (-1.6, 0.3) |
+
+No comparison passes, and most estimates are slightly negative: points per game
+already carries the team context the line prices (including the QB effect the issue
+expected), and one week-1 game adds opponent and venue noise. Not added to the model.
+The artifact and fetch command stay so a preseason win-total source can be tested
+the same way.
 
 ## Age experiment (gates #40)
 

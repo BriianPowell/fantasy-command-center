@@ -1,5 +1,8 @@
 # FantasyPros CSV ingest (Python)
 
+The six `statistics-*` reports are required; the four `advanced-*` reports are
+optional (the shipped model does not read them).
+
 `fcc check` validates exports before import; `fcc import` writes
 `historical_player_seasons.json`, `advanced_player_rows.json`, and `ingest_manifest.json`.
 

@@ -329,6 +329,25 @@ class PromoteMatchReportArtifact(_Strict):
         return self
 
 
+# --- team implied totals (nflverse game lines, #41) --------------------------
+
+
+class TeamImpliedTotal(_Strict):
+    team: str = Field(min_length=2)
+    season: str
+    games: int = Field(ge=1)
+    avg_implied_total: float = Field(gt=0)
+    week1_implied_total: float = Field(gt=0)
+
+
+class ImpliedTotalsArtifact(_Strict):
+    generated_at: str
+    source: str
+    source_url: str
+    seasons: list[str]
+    records: list[TeamImpliedTotal]
+
+
 # --- registry ---------------------------------------------------------------
 
 ARTIFACT_MODELS: dict[str, type[BaseModel]] = {
@@ -342,6 +361,7 @@ ARTIFACT_MODELS: dict[str, type[BaseModel]] = {
     "team_dline_profiles.json": DlineProfilesArtifact,
     "correlations.json": CorrelationsArtifact,
     "app_promote_match_report.json": PromoteMatchReportArtifact,
+    "team_implied_totals.json": ImpliedTotalsArtifact,
 }
 
 

@@ -82,12 +82,22 @@ def test_optional_missing_advanced_wr(temp_source: Path):
     assert wr_rows == []
 
 
+def test_every_advanced_report_is_optional(temp_source: Path):
+    _write_all_reports(
+        temp_source,
+        skip={"advanced-qb", "advanced-rb", "advanced-wr", "advanced-te"},
+    )
+    data = load_season_data(source_arg=str(temp_source))
+    assert data["errorCount"] == 0
+    assert data["advanced"] == []
+    assert len(data["players"]) > 0
+
+
 def test_required_missing_records_error(temp_source: Path):
-    _write_all_reports(temp_source, skip={"advanced-qb"})
+    _write_all_reports(temp_source, skip={"statistics-qb"})
     data = load_season_data(source_arg=str(temp_source))
     assert data["errorCount"] == 1
-    assert data["errors"][0]["id"] == "advanced-qb"
-    assert len(data["players"]) > 0
+    assert data["errors"][0]["id"] == "statistics-qb"
 
 
 def test_no_seasons_error(temp_source: Path):

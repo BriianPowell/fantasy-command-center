@@ -17,6 +17,7 @@ from fcc_model.io import (
     load_production_scores,
     write_json_artifact,
 )
+from fcc_model.nflverse import build_implied_totals_artifact, load_games
 from fcc_model.pipeline import run_build
 from fcc_model.pipeline_stages import PipelineError
 from fcc_model.profiles import build_team_profile_artifacts
@@ -60,6 +61,15 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         scoring=getattr(args, "scoring", None),
     ):
         print(f"Wrote {path}")
+    return 0
+
+
+def cmd_fetch_games(args: argparse.Namespace) -> int:
+    seasons = _parse_seasons(args.seasons)
+    games = load_games(refresh=args.refresh)
+    artifact = build_implied_totals_artifact(games, seasons)
+    path = write_json_artifact("team_implied_totals.json", artifact)
+    print(f"Wrote {path} ({len(artifact['records'])} team-seasons)")
     return 0
 
 
@@ -327,6 +337,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_fetch.add_argument("--end", help="player-points week end")
     p_fetch.add_argument("--scoring", help="consensus-rankings scoring param")
     p_fetch.set_defaults(func=cmd_fetch)
+
+    p_games = sub.add_parser(
+        "fetch-games",
+        help="nflverse game lines → data/model/team_implied_totals.json (#41)",
+    )
+    p_games.add_argument("--seasons", required=True, help="Comma-separated")
+    p_games.add_argument(
+        "--refresh", action="store_true", help="Re-download the games.csv cache"
+    )
+    p_games.set_defaults(func=cmd_fetch_games)
 
     p_check = sub.add_parser("check", help="Validate FantasyPros CSVs before import")
     p_check.add_argument(

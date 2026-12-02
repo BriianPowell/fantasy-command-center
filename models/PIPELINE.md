@@ -55,9 +55,9 @@ import → profiles → scores → correlations → weights → projections → 
 | Stage            | Plane crossing     | Needs                                                 | Output                                                                                                                                                                     |
 | ---------------- | ------------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **import**       | vendor → workspace | CSVs (validated against `ingest/schema_reports.json`) | `historical_player_seasons.json`, `advanced_player_rows.json`, `ingest_manifest.json`                                                                                      |
-| **profiles**     | workspace          | ingest rows                                           | `team_oline_profiles.json`, `team_dline_profiles.json`                                                                                                                     |
+| **profiles**     | workspace          | advanced rows (skipped when none imported)            | `team_oline_profiles.json`, `team_dline_profiles.json`                                                                                                                     |
 | **scores**       | workspace          | historical import                                     | `player_production_scores.json`                                                                                                                                            |
-| **correlations** | workspace          | scores + advanced rows                                | `correlations.json`                                                                                                                                                        |
+| **correlations** | workspace          | scores + advanced rows (skipped when none imported)   | `correlations.json`                                                                                                                                                        |
 | **weights**      | workspace          | historical import + scores                            | `production_weight_validation.json`                                                                                                                                        |
 | **projections**  | workspace          | historical import + scores                            | `point_projections.json`                                                                                                                                                   |
 | **promote**      | workspace → export | scores + projections, Sleeper cache                   | `modelRankings.ts`, `modelProjections.ts`, `modelNotes.ts`, `modelManifest.ts`, local `app_promote_match_report.json`; the TS files are formatted with the repo's prettier |
@@ -81,7 +81,7 @@ Run at the end of every `fcc build` (`runbook.evaluate_build_gates`) and by `fcc
 
 | Gate                                                                 | Source                                                |
 | -------------------------------------------------------------------- | ----------------------------------------------------- |
-| Required artifacts present                                           | `artifacts.PIPELINE_ARTIFACTS`                        |
+| Required artifacts present (advanced-report artifacts are optional)  | `artifacts.PIPELINE_ARTIFACTS`                        |
 | Target season in scores; config seasons match scores and projections | `runbook.evaluate_artifact_gates`                     |
 | Projection fit trusted per position (QB/RB/WR/TE)                    | cross-validated improvement over the baseline         |
 | Match report season matches target                                   | `runbook.evaluate_promote_gates` (only after promote) |
@@ -131,7 +131,7 @@ Promote-related gates run only when a promote happened (or a match report exists
 
 ## Yearly checklist
 
-1. Download FantasyPros CSVs into the source folder (`<source>/<season>/…`).
+1. Download the six FantasyPros statistics CSVs (QB, RB, WR, TE, K, DST) into the source folder (`<source>/<season>/…`). The four advanced-stats CSVs are optional: they only feed the line/QB context profiles and experiments, which the shipped rankings and projections do not use. When they are absent the `profiles` and `correlations` stages are recorded as skipped.
 2. `npm run data:build -- --seasons … --season <target> --promote [--refresh-sleeper]`
 3. Review the printed gates and `data/model/app_promote_match_report.json`.
 4. `npm run lint && npm run test && npm run build`

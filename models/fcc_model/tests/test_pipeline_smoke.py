@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,7 +13,7 @@ import pytest
 from synthetic_source import write_synthetic_source
 
 from fcc_model.artifact_schemas import ARTIFACT_MODELS
-from fcc_model.artifacts import PIPELINE_ARTIFACTS
+from fcc_model.artifacts import ADVANCED_ARTIFACTS, PIPELINE_ARTIFACTS
 from fcc_model.schemas import PipelineManifest
 
 SEASONS = ["2022", "2023", "2024", "2025"]
@@ -69,6 +70,11 @@ def built(source, tmp_path_factory) -> Path:
 
 def test_build_writes_every_pipeline_artifact(built: Path):
     for name in PIPELINE_ARTIFACTS:
+        assert (built / name).is_file(), f"missing {name}"
+
+
+def test_build_with_advanced_reports_writes_the_context_artifacts(built: Path):
+    for name in ADVANCED_ARTIFACTS:
         assert (built / name).is_file(), f"missing {name}"
 
 
@@ -187,3 +193,25 @@ def test_build_exits_nonzero_when_a_gate_fails(source, tmp_path):
         (tmp_path / "pipeline_manifest.json").read_text(encoding="utf-8")
     )
     assert any(not g.passed for g in manifest.gates)
+
+
+def test_build_without_advanced_reports_still_ships(source, tmp_path):
+    raw = tmp_path / "raw"
+    shutil.copytree(source, raw)
+    for advanced in raw.rglob("*Advanced_Stats_Report*"):
+        advanced.unlink()
+    model_dir = tmp_path / "model"
+
+    result = _run(model_dir, *_build_args(raw))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "FAIL" not in result.stdout
+    for name in PIPELINE_ARTIFACTS:
+        assert (model_dir / name).is_file(), f"missing {name}"
+    for name in ("team_oline_profiles.json", "team_dline_profiles.json"):
+        assert not (model_dir / name).exists()
+    manifest = PipelineManifest.model_validate_json(
+        (model_dir / "pipeline_manifest.json").read_text(encoding="utf-8")
+    )
+    skipped = {s.name for s in manifest.stages if s.skipped}
+    assert skipped == {"profiles", "correlations"}
