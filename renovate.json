@@ -10,9 +10,11 @@
   "prConcurrentLimit": 5,
   "packageRules": [
     {
-      "description": "Nothing merges unattended: main requires an approving review, which the Renovate App cannot give, and pull requests only run the Python model checks. Every update is a pull request for review. Add `\"automerge\": true` here once PR CI covers lint, test and build.",
+      "description": "Approve-to-merge. Every update is a pull request that GitHub auto-merges as soon as the required approval and the `check` workflow are in place; main requires one approving review, so your approval is the gate and nothing merges without it. rebaseWhen=conflicted stops Renovate from force-pushing (which would dismiss your approval) just because main moved.",
       "matchPackageNames": ["*"],
-      "automerge": false
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
     },
     {
       "description": "One pull request for all minor and patch npm dev dependencies, so a week of linter and type-package releases is a single review.",
@@ -33,9 +35,10 @@
       "matchManagers": ["github-actions"]
     },
     {
-      "description": "A major version always gets its own pull request, labelled major.",
+      "description": "A major version always gets its own pull request, labelled major. It merges the same way as the rest: once you approve it.",
       "matchUpdateTypes": ["major"],
       "labels": ["dependencies", "major"]
     }
-  ]
+  ],
+  "rebaseWhen": "conflicted"
 }

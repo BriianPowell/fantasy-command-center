@@ -1,0 +1,60 @@
+# Runs on every pull request, including Renovate's, so a dependency update cannot be approved into
+# main with a broken lint, test or build. The Deploy GitHub Pages workflow runs the same npm steps
+# only after a push to main. Not path-filtered on purpose: a required check that is skipped by a
+# path filter never reports, and blocks the merge.
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    env:
+      # `npm ci` runs the `prepare` script, which installs git hooks; there is nothing to hook in CI.
+      HUSKY: '0'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Sync model package
+        run: uv sync --group dev
+
+      - name: Lint (ruff)
+        run: uv run ruff check models
+
+      - name: Format check (ruff)
+        run: uv run ruff format --check models
+
+      - name: Python unit tests
+        run: uv run pytest models/fcc_model/tests/ -q --ignore=models/fcc_model/tests/test_scores_parity.py
