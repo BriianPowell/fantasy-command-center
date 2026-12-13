@@ -10,11 +10,19 @@
   "prConcurrentLimit": 5,
   "packageRules": [
     {
-      "description": "Approve-to-merge. Every update is a pull request that GitHub auto-merges as soon as the required approval and the `check` workflow are in place; main requires one approving review, so your approval is the gate and nothing merges without it. rebaseWhen=conflicted stops Renovate from force-pushing (which would dismiss your approval) just because main moved.",
+      "description": "Default: every update is a pull request that GitHub auto-merges as soon as you approve it (main requires one approving review). Rules below send minor and patch updates straight to main instead.",
       "matchPackageNames": ["*"],
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": true
+    },
+    {
+      "description": "Minor, patch, digest and pin updates are pushed straight to main once the `check` workflow passes on the branch (the Renovate App is on the ruleset bypass list, and the workflow runs on renovate/** pushes). prCreation waits for the checks, so a pull request only appears if they fail.",
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "automerge": true,
+      "automergeType": "branch",
+      "platformAutomerge": false,
+      "prCreation": "not-pending"
     },
     {
       "description": "One pull request for all minor and patch npm dev dependencies, so a week of linter and type-package releases is a single review.",
@@ -32,13 +40,18 @@
     {
       "description": "One pull request for GitHub Actions updates.",
       "groupName": "github actions",
-      "matchManagers": ["github-actions"]
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"]
     },
     {
-      "description": "A major version always gets its own pull request, labelled major. It merges the same way as the rest: once you approve it.",
+      "description": "A major version always gets its own pull request, labelled major, and needs a review. It merges (GitHub auto-merge) as soon as you approve it. rebaseWhen=conflicted keeps Renovate from force-pushing, which would dismiss that approval, just because main moved.",
       "matchUpdateTypes": ["major"],
-      "labels": ["dependencies", "major"]
+      "labels": ["dependencies", "major"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true,
+      "prCreation": "immediate",
+      "rebaseWhen": "conflicted"
     }
-  ],
-  "rebaseWhen": "conflicted"
+  ]
 }
