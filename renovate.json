@@ -1,0 +1,41 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices"],
+  "enabledManagers": ["npm", "pep621", "github-actions", "nvm"],
+  "labels": ["dependencies"],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "packageRules": [
+    {
+      "description": "Nothing merges unattended: main requires an approving review, which the Renovate App cannot give, and pull requests only run the Python model checks. Every update is a pull request for review. Add `\"automerge\": true` here once PR CI covers lint, test and build.",
+      "matchPackageNames": ["*"],
+      "automerge": false
+    },
+    {
+      "description": "One pull request for all minor and patch npm dev dependencies, so a week of linter and type-package releases is a single review.",
+      "groupName": "npm dev dependencies (non-major)",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "description": "One pull request for minor and patch Python updates (the lock file and pyproject ranges move together).",
+      "groupName": "python dependencies (non-major)",
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "description": "One pull request for GitHub Actions updates.",
+      "groupName": "github actions",
+      "matchManagers": ["github-actions"]
+    },
+    {
+      "description": "A major version always gets its own pull request, labelled major.",
+      "matchUpdateTypes": ["major"],
+      "labels": ["dependencies", "major"]
+    }
+  ]
+}
