@@ -1,6 +1,7 @@
 import './filmRoom.css'
 import { dashboardModuleLabels } from '../../components/dashboard/dashboardTypes'
 import { ModuleTrimToggle } from '../../components/dashboard/ModuleTrimToggle'
+import { getSleeperPlayerImageUrl } from '../../components/player/playerAssets'
 import { PlayerReferenceTile } from '../../components/player/PlayerReferenceTile'
 import { SlotBadge } from '../../components/player/SlotBadge'
 import {
@@ -10,9 +11,11 @@ import {
 import {
   getPositionClass,
   getPrimaryPosition,
+  isPositionConfiguredForLeague,
 } from '../../domain/positionUtils'
 import type {
   LeagueMatchup,
+  LeagueSettings,
   NormalizedLeagueData,
   Player,
   TrendingPlayer,
@@ -68,9 +71,12 @@ export function FilmRoomModule({
   )
   const startSitSignals = buildStartSitSignals(selectedMatchup, playersById)
   const waiverTargets = weekly?.waiverSignals
-    ? buildWaiverTargets(weekly.waiverSignals, rosteredPlayerIds)
+    ? buildWaiverTargets(weekly.waiverSignals, rosteredPlayerIds, (position) =>
+        isPositionConfiguredForLeague(position, data.league.settings)
+      )
     : undefined
   const freeAgentTargets = buildFreeAgentTargets({
+    leagueSettings: data.league.settings,
     playersById,
     rosteredPlayerIds,
     trends: weekly?.trendingAdds ?? [],
@@ -211,12 +217,12 @@ function WaiverTargetTile({ target }: { target: WaiverTarget }) {
 
   return (
     <PlayerReferenceTile
+      avatarUrl={getSleeperPlayerImageUrl(signal.sleeperId)}
       className={getPositionClass(signal.position)}
       leadingLabel={<SlotBadge slotLabel={signal.position} />}
       meta={target.meta}
       playerName={signal.name}
       trailingLabel={target.trailingLabel}
-      variant="compact"
     />
   )
 }
@@ -257,6 +263,7 @@ function FilmRoomPlayerTile({
 
   return (
     <PlayerReferenceTile
+      avatarUrl={getSleeperPlayerImageUrl(player.providerPlayerId)}
       className={
         primaryPosition ? getPositionClass(primaryPosition) : undefined
       }
@@ -270,7 +277,6 @@ function FilmRoomPlayerTile({
       ]}
       playerName={player.fullName}
       trailingLabel={trailingLabel}
-      variant="compact"
     />
   )
 }
@@ -306,10 +312,12 @@ function buildStartSitSignals(
 }
 
 function buildFreeAgentTargets({
+  leagueSettings,
   playersById,
   rosteredPlayerIds,
   trends,
 }: {
+  leagueSettings: LeagueSettings
   playersById: Map<string, Player>
   rosteredPlayerIds: Set<string>
   trends: TrendingPlayer[]
@@ -318,7 +326,16 @@ function buildFreeAgentTargets({
     .flatMap((trend) => {
       const player = playersById.get(trend.playerId)
 
-      if (!player || rosteredPlayerIds.has(player.id)) {
+      const position = player ? getPrimaryPosition(player.positions) : undefined
+
+      // Sleeper's trending list is league-agnostic: skip rostered players and
+      // positions this league has no slot for (no kickers in a no-kicker league).
+      if (
+        !player ||
+        !position ||
+        rosteredPlayerIds.has(player.id) ||
+        !isPositionConfiguredForLeague(position, leagueSettings)
+      ) {
         return []
       }
 

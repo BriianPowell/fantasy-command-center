@@ -417,7 +417,7 @@ async function loadWeeklyLeagueData(
 
   try {
     trendingAdds = await sleeperProvider.loadTrendingPlayers('add', {
-      limit: 25,
+      limit: 50,
       lookbackHours: 24,
     })
   } catch (caughtError) {

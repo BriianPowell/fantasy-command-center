@@ -79,14 +79,18 @@ export function parseWaiverSignals(raw: unknown): WaiverSignals | undefined {
 
 /**
  * Free-agent waiver targets for one league. `rosteredPlayerIds` holds Sleeper player
- * ids already on a roster in that league.
+ * ids already on a roster in that league; `isPositionEligible` drops positions the
+ * league has no slot for (for example QBs in a one-QB league without a superflex).
  */
 export function buildWaiverTargets(
   signals: WaiverSignals,
-  rosteredPlayerIds: ReadonlySet<string>
+  rosteredPlayerIds: ReadonlySet<string>,
+  isPositionEligible: (position: Position) => boolean = () => true
 ): WaiverTargetLists {
   const available = signals.records.filter(
-    (signal) => !rosteredPlayerIds.has(signal.sleeperId)
+    (signal) =>
+      !rosteredPlayerIds.has(signal.sleeperId) &&
+      isPositionEligible(signal.position)
   )
 
   const rising = available

@@ -106,6 +106,23 @@ describe('buildWaiverTargets', () => {
     expect(usageAheadOfScoring[0]?.trailingLabel).toBe('-5.0 vs expected')
   })
 
+  it('drops positions the league cannot start', () => {
+    const mixed = parseWaiverSignals(
+      artifact([
+        signal({ opportunityDelta: 9, position: 'QB', sleeperId: 'q' }),
+        signal({ opportunityDelta: 3, position: 'RB', sleeperId: 'r' }),
+      ])
+    )!
+
+    const { rising } = buildWaiverTargets(
+      mixed,
+      new Set(),
+      (position) => position !== 'QB'
+    )
+
+    expect(rising.map((target) => target.signal.sleeperId)).toEqual(['r'])
+  })
+
   it('caps each list at five players', () => {
     const many = parseWaiverSignals(
       artifact(

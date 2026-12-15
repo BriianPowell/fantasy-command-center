@@ -204,4 +204,64 @@ describe('FilmRoomModule', () => {
 
     expect(screen.queryByText('Waiver: Rising Usage')).not.toBeInTheDocument()
   })
+
+  it('hides trending players at positions the league cannot start', () => {
+    const withKicker = (kickerSlots: number): NormalizedLeagueData => ({
+      ...baseLeagueData,
+      league: {
+        ...baseLeagueData.league,
+        settings: {
+          ...baseLeagueData.league.settings,
+          rosterSlots: {
+            ...baseLeagueData.league.settings.rosterSlots,
+            K: kickerSlots,
+          },
+        },
+      },
+      players: [
+        ...baseLeagueData.players,
+        {
+          fullName: 'Trending Kicker',
+          id: 'trending-k',
+          positions: ['K'],
+          providerPlayerId: 'trending-k',
+          searchRank: 300,
+          team: 'LAR',
+        },
+      ],
+      weekly: {
+        matchups: [],
+        transactions: [],
+        trendingAdds: [
+          { count: 900, playerId: 'trending-k', type: 'add' },
+          { count: 345, playerId: 'trending-wr', type: 'add' },
+        ],
+        week: 1,
+      },
+    })
+
+    const { unmount } = render(
+      <FilmRoomModule
+        data={withKicker(0)}
+        isMinimized={false}
+        onToggleMinimized={vi.fn()}
+        selectedTeamId="team-1"
+      />
+    )
+
+    expect(screen.queryByText('Trending Kicker')).not.toBeInTheDocument()
+    expect(screen.getByText('Trending Receiver')).toBeInTheDocument()
+    unmount()
+
+    render(
+      <FilmRoomModule
+        data={withKicker(1)}
+        isMinimized={false}
+        onToggleMinimized={vi.fn()}
+        selectedTeamId="team-1"
+      />
+    )
+
+    expect(screen.getByText('Trending Kicker')).toBeInTheDocument()
+  })
 })
