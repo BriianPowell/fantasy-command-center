@@ -6,11 +6,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fcc_model.opportunity import opportunity_table
-from fcc_model.opportunity_experiment import (
+from fcc_model.experiments.opportunity_experiment import (
     run_opportunity_experiment,
     with_opportunity,
 )
+from fcc_model.opportunity import opportunity_table
 
 SEASONS = ["2021", "2022", "2023", "2024", "2025"]
 

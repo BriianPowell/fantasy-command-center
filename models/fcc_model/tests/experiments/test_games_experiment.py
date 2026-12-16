@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from fcc_model import games_experiment as exp
+from fcc_model.experiments import games_experiment as exp
 
 
 def _table(rows: list[tuple[str, int, float]]) -> pd.DataFrame:

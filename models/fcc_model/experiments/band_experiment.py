@@ -25,7 +25,7 @@ at a position only if ALL of:
 - pooled below-floor and above-ceiling rates are each within the tolerance of 20%,
 - coverage in each predicted-level tercile is within the tolerance of 60%.
 
-Run: `uv run python -m fcc_model.band_experiment`.
+Run: `uv run python -m fcc_model.experiments.band_experiment`.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .bands import (
+from ..bands import (
     CEILING_QUANTILE,
     FLOOR_QUANTILE,
     LEVEL_BINS,
@@ -43,8 +43,8 @@ from .bands import (
     held_out_folds,
     predict,
 )
-from .io import load_production_scores
-from .transitions import collect_score_transition_pairs
+from ..io import load_production_scores
+from ..transitions import collect_score_transition_pairs
 
 POSITIONS = ("QB", "RB", "WR", "TE")
 METHODS = ("constant", "proportional", "linear", "scaled")

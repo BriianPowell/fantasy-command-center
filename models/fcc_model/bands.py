@@ -1,7 +1,8 @@
 """Floor/ceiling bands whose width grows with the projected level.
 
 A constant offset over-covers low projections and under-covers high ones (see
-`band_experiment.py`), and a straight-line spread over-covers the low end. Here the
+`experiments/band_experiment.py`), and a straight-line spread over-covers the low
+end. Here the
 residual spread is a power law of the prediction (`a * pred^k`), and the floor and
 ceiling are percentiles of residual / spread applied back at each player's own
 spread.

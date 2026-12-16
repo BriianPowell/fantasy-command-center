@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from fcc_model import long_history
-from fcc_model.history_experiment import build_pairs
+from fcc_model.experiments.harness import build_pairs
 
 
 def _stats(season: int, rows: list[dict]) -> pd.DataFrame:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from fcc_model import xfp_experiment as exp
+from fcc_model.experiments import xfp_experiment as exp
 
 
 def _weekly(rows: list[dict]) -> pd.DataFrame:

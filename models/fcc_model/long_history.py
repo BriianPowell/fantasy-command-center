@@ -117,7 +117,7 @@ def season_rows(stats: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_long_table(seasons: list[int], *, refresh: bool = False) -> pd.DataFrame:
-    """Season table in the shape `history_experiment.build_pairs` expects."""
+    """Season table in the shape `experiments.history_experiment` pairs expect."""
     frames = [
         season_rows(load_stats_csv(season, refresh=refresh)) for season in seasons
     ]

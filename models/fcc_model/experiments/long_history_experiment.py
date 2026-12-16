@@ -13,7 +13,7 @@ Also checks that nflverse standard points per game agree with the FantasyPros nu
 the shipped model uses, over the seasons both cover; if they did not, results here
 would not transfer.
 
-Run: `uv run python -m fcc_model.long_history_experiment`.
+Run: `uv run python -m fcc_model.experiments.long_history_experiment`.
 """
 
 from __future__ import annotations
@@ -22,17 +22,17 @@ from typing import Any
 
 import pandas as pd
 
-from .age_experiment import COMPARISONS as AGE_COMPARISONS
-from .age_experiment import add_age
-from .history_experiment import POSITIONS, build_pairs, compare, ols
-from .io import load_production_scores
-from .long_history import (
+from ..io import load_production_scores
+from ..long_history import (
     available_seasons,
     born_by_player,
     build_long_table,
     load_players_csv,
     player_profiles,
 )
+from .age_experiment import COMPARISONS as AGE_COMPARISONS
+from .age_experiment import add_age
+from .harness import POSITIONS, build_pairs, compare, ols
 
 REFERENCE = ols(["fppg"])
 SECOND_SEASON = ols(["fppg", "prev_fppg"])

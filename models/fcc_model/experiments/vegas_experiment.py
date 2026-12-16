@@ -17,15 +17,15 @@ interval excluding zero):
 12 comparisons (3 signals x 4 positions, fixed before looking at results). The issue
 expects the strongest effect at QB, moderate at WR/TE and weak at RB.
 
-Run: `uv run python -m fcc_model.vegas_experiment`.
+Run: `uv run python -m fcc_model.experiments.vegas_experiment`.
 """
 
 from __future__ import annotations
 
 import pandas as pd
 
-from .history_experiment import build_pairs, compare, ols, season_table
-from .io import load_json_artifact, load_production_scores
+from ..io import load_json_artifact, load_production_scores
+from .harness import build_pairs, compare, ols, season_table
 
 POSITIONS = ("QB", "RB", "WR", "TE")
 SIGNALS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (

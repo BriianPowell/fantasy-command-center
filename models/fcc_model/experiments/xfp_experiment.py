@@ -34,7 +34,7 @@ suggestive only. (The confirmation table covers an older, different pool, and an
 earlier experiment found older seasons hurt; it is a check on the direction, not the
 magnitude.)
 
-Run: `uv run python -m fcc_model.xfp_experiment`.
+Run: `uv run python -m fcc_model.experiments.xfp_experiment`.
 """
 
 from __future__ import annotations
@@ -45,16 +45,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .history_experiment import (
-    POSITIONS,
-    Predictor,
-    build_pairs,
-    compare,
-    ols,
-    season_table,
-)
-from .io import load_json_artifact, load_production_scores
-from .long_history import CACHE_DIR, available_seasons, build_long_table
+from ..io import load_json_artifact, load_production_scores
+from ..long_history import CACHE_DIR, available_seasons, build_long_table
+from .harness import POSITIONS, Predictor, build_pairs, compare, ols, season_table
 from .source_experiment import player_key
 
 FOLD_SHARE = 0.75

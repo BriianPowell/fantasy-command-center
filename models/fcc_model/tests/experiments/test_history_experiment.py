@@ -5,15 +5,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from fcc_model.history_experiment import (
+from fcc_model.experiments.harness import build_pairs, compare, ols, season_table
+from fcc_model.experiments.history_experiment import (
     SHIPPED,
-    build_pairs,
-    compare,
     mean_model,
-    ols,
     persistence,
     pooled_two_season,
-    season_table,
 )
 
 SEASONS = ["2021", "2022", "2023", "2024", "2025"]

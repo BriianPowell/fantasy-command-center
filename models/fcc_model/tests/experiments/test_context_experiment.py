@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from fcc_model.context_experiment import (
+from fcc_model.experiments.context_experiment import (
     ContextSpec,
     build_context_pairs,
     context_lookups,

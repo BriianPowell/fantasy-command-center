@@ -166,7 +166,7 @@ running back carries, so it is a confound-free lower bound.
 
 ## Does line and QB context improve projections?
 
-No. `uv run python -m fcc_model.context_experiment` compares, on identical rows,
+No. `uv run python -m fcc_model.experiments.context_experiment` compares, on identical rows,
 the shipped production-only projection with one that adds the context named in
 issue #33 (QB: pass protection; RB: run blocking; WR/TE: lead-QB score plus pass
 protection; DEF: pass rush). Both predict next-season points per game from
@@ -181,7 +181,7 @@ no variant won the required three folds with an interval above zero, and no
 context coefficient had an absolute t-statistic above 1.1. The best case
 (WR, new team) gained 0.2% with an interval of -0.4% to +0.8%, so even the
 optimistic end is about 1%. The harness itself is tested: it detects a planted
-effect and rejects pure noise (`tests/test_context_experiment.py`).
+effect and rejects pure noise (`tests/experiments/test_context_experiment.py`).
 
 Two further notes. DEF production does not beat a predict-the-average baseline
 at all (error 1.408 against 1.400), which is why DEF is not in the projections.
@@ -194,7 +194,7 @@ points per game were tested.
 
 ## How good is the shipped projection, and can history improve it?
 
-`uv run python -m fcc_model.history_experiment` runs the same style of test
+`uv run python -m fcc_model.experiments.history_experiment` runs the same style of test
 (next-season points per game from season N, leave-one-transition-out validation,
 bootstrap interval on the pooled error, fixed pass rule) against stronger
 baselines than "predict the average".
@@ -270,7 +270,7 @@ targets), broken-tackle rate, and QB air yards per attempt, deep-pass rate and
 red-zone attempts per game. Shares are clipped to [0, 1] because a traded player is
 listed under one team.
 
-`uv run python -m fcc_model.opportunity_experiment` adds each metric to the shipped
+`uv run python -m fcc_model.experiments.opportunity_experiment` adds each metric to the shipped
 fit and compares on identical held-out pairs, same pre-registered rule as the other
 experiments, 16 comparisons:
 
@@ -304,7 +304,7 @@ file is not committed. This replaces the paid odds feed the issue assumed, with 
 limit: lines are only posted close to kickoff, so there are no true preseason totals
 (those need season win totals).
 
-`uv run python -m fcc_model.vegas_experiment` tests two signals separately and
+`uv run python -m fcc_model.experiments.vegas_experiment` tests two signals separately and
 together against the shipped fit (same held-out rule as the other experiments, 12
 comparisons): `lagged` (the team's average implied total in the season predicted
 from) and `week1` (the next-season team's week-1 total, a preseason proxy only usable
@@ -325,7 +325,7 @@ the same way.
 
 ## Age experiment (gates #40)
 
-`uv run python -m fcc_model.age_experiment` asks whether Sleeper birth dates improve
+`uv run python -m fcc_model.experiments.age_experiment` asks whether Sleeper birth dates improve
 the shipped fit (next-season points per game on this season's). Age is measured on
 September 1 of the season being predicted from; 98 to 100% of pairs had a birth
 date. Experience is not tested: Sleeper only stores the current `years_exp`, so it
@@ -368,7 +368,7 @@ QB 41 / RB 15 / WR 4 / TE 0 to RB 30 / WR 18 / QB 7 / TE 5.
 
 ## Floor/ceiling band validation
 
-`uv run python -m fcc_model.band_experiment` re-estimates the band offsets on
+`uv run python -m fcc_model.experiments.band_experiment` re-estimates the band offsets on
 each held-out transition from the other seasons only (inner leave-one-transition-out
 residuals), then measures how often next season's points per game land inside the
 nominal 60% band (20% below the floor, 20% above the ceiling).
@@ -464,7 +464,7 @@ Not covered: kickers (nflverse reports no fantasy points for them) and team defe
 
 ### Twenty seasons of history (`long_history`)
 
-`uv run python -m fcc_model.long_history_experiment` re-runs the age and second-season
+`uv run python -m fcc_model.experiments.long_history_experiment` re-runs the age and second-season
 questions on nflverse 2006-2025 (19 transitions, 11,181 player-seasons), with the same
 reference as before (next-season points per game regressed on this season's, per
 position). Under the pre-registered rule (beat the reference in at least folds - 1
@@ -485,7 +485,7 @@ would be chosen after seeing these results, so it is post-hoc. Nothing has been 
 
 ### Source decision: nflverse vs FantasyPros (`source_experiment`)
 
-`uv run python -m fcc_model.source_experiment` tests whether nflverse can replace
+`uv run python -m fcc_model.experiments.source_experiment` tests whether nflverse can replace
 FantasyPros as the model's source. The rule was written in the module docstring before
 the first run. The test set is the four held-out 2021-2025 transitions, restricted to
 players present in both sources, with each arm scored against both sources' "actual".
@@ -514,7 +514,7 @@ needs recency weighting, not a longer window. Nothing was shipped.
 
 ### Expected-points luck correction (`xfp_experiment`)
 
-`uv run python -m fcc_model.xfp_experiment` tests whether season expected points per
+`uv run python -m fcc_model.experiments.xfp_experiment` tests whether season expected points per
 game (ffopportunity, from usage) improve the shipped projection. Points use one fixed
 formula on actual and expected stats (fumbles excluded). The rule was written before the
 first run: a feature must win at least 75% of folds, cut MAE by at least 1%, and have a
@@ -540,7 +540,7 @@ finding. Nothing was shipped. `xfp_ppg` stays useful as a descriptive Film Room 
 
 The shipped projection is points per game times 17 for everyone, and the floor and
 ceiling use the same 17, so injury risk is not in the numbers.
-`uv run python -m fcc_model.games_experiment` tests projecting games instead, on nflverse
+`uv run python -m fcc_model.experiments.games_experiment` tests projecting games instead, on nflverse
 2006-2025 (games are counted facts, so the source-swap findings do not apply), for players
 with at least 6 games in season N who also appear in N+1. Score: error on next-season
 total points, leave-one-transition-out over 19 transitions, with the rate model held fixed.
@@ -563,3 +563,27 @@ Caveats. 16-22% of qualified players have no stats at all the next season (injur
 retired, cut) and are not in the sample, so true bust risk is higher than the fitted games.
 Nothing is shipped yet: wiring it in means changing `ASSUMED_GAMES` use in `projections.py`
 and carrying expected games and a games-based floor into the export (a schema bump).
+
+### Team and player share signals (`team_share_experiment`)
+
+The Draft Room strategy score (`src/strategy/teamOpportunity.ts`) has hand-set weights for
+a team's point share at a position, the player's own share, and a rising/falling trend.
+No team data reaches the app today (the profiles default to an empty object), so these
+terms currently add nothing. `uv run python -m fcc_model.experiments.team_share_experiment` asks
+whether each signal improves a projection that already knows points per game (nflverse
+2006-2025, 19 transitions; rule pre-registered in the module: 75% of folds, at least 1%
+MAE gain, interval above zero).
+
+**Result: one pass in 12, and no basis for the hand-set weights.**
+
+| Signal                         | QB                 | RB                 | WR                 | TE                  |
+| ------------------------------ | ------------------ | ------------------ | ------------------ | ------------------- |
+| team share of position points  | +0.1%              | 0.0%               | 0.0%               | -0.1%               |
+| player share of team position  | -0.3%              | +0.7% (0.1 to 1.3) | +0.1%              | +0.6% (-0.2 to 1.3) |
+| change in player share (trend) | +2.1% (0.2 to 4.2) | +0.1%              | +1.0% (0.3 to 1.8) | +0.2%               |
+
+The trend passes at QB only (14 of 18 transitions), and QB share mostly moves when a
+starter loses games or the job, which the games-played model already captures. WR trend
+is close but misses the fold bar (13 of 18). Team point share, the largest weight (18),
+does nothing. Nothing is exported; the sensible change is to stop weighting team share and
+let any trend term wait for the games-played model.

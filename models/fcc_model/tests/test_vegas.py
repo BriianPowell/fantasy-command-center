@@ -7,11 +7,14 @@ import pandas as pd
 import pytest
 
 from fcc_model.artifact_schemas import ArtifactValidationError, validate_artifact
+from fcc_model.experiments.vegas_experiment import (
+    run_vegas_experiment,
+    with_implied_totals,
+)
 from fcc_model.nflverse import (
     build_implied_totals_artifact,
     team_implied_totals,
 )
-from fcc_model.vegas_experiment import run_vegas_experiment, with_implied_totals
 
 SEASONS = ["2021", "2022", "2023", "2024", "2025"]
 

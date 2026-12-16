@@ -3,7 +3,7 @@
 The fit regresses next-season fantasy points per game on this season's fantasy
 points per game. It deliberately does not use `productionScore`: that score is
 rank-scaled (it correlates only ~0.92-0.95 with points per game), and fitting on it
-lost to plain persistence at RB/WR/TE (see `history_experiment.py`).
+lost to plain persistence at RB/WR/TE (see `experiments/history_experiment.py`).
 """
 
 from __future__ import annotations

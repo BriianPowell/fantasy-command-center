@@ -7,7 +7,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from fcc_model.age_experiment import add_age, run_age_experiment
+from fcc_model.experiments.age_experiment import add_age, run_age_experiment
 
 SEASONS = ["2021", "2022", "2023", "2024", "2025"]
 PLAYERS = 160

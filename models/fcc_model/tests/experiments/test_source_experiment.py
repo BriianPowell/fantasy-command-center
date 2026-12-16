@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from fcc_model import source_experiment as exp
+from fcc_model.experiments import source_experiment as exp
 
 
 def _agreement(**overrides: float) -> pd.DataFrame:

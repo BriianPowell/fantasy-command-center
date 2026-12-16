@@ -18,16 +18,16 @@ Pre-registered specs (fixed before looking at results), 16 comparisons:
 16 tests at a 95% interval will produce a false pass or two by chance, so a lone
 pass is suggestive, not conclusive.
 
-Run: `uv run python -m fcc_model.opportunity_experiment`.
+Run: `uv run python -m fcc_model.experiments.opportunity_experiment`.
 """
 
 from __future__ import annotations
 
 import pandas as pd
 
-from .history_experiment import build_pairs, compare, ols, season_table
-from .io import load_json_artifact, load_production_scores
-from .opportunity import KEYS, opportunity_table
+from ..io import load_json_artifact, load_production_scores
+from ..opportunity import KEYS, opportunity_table
+from .harness import build_pairs, compare, ols, season_table
 
 SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     *(

@@ -16,7 +16,7 @@ position/variant only if ALL of:
 2. the pooled MAE reduction is at least `MIN_GAIN_PCT` percent, and
 3. the bootstrap 95% interval of that reduction excludes zero.
 
-Run: `uv run python -m fcc_model.context_experiment`.
+Run: `uv run python -m fcc_model.experiments.context_experiment`.
 """
 
 from __future__ import annotations
@@ -27,14 +27,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .io import load_json_artifact, load_production_scores
-from .transitions import build_transitions
+from ..io import load_json_artifact, load_production_scores
+from ..transitions import build_transitions
+from .harness import MIN_GAIN_PCT, MIN_TRAIN, bootstrap_gain_pct, design, fit
 
-MIN_TRAIN = 30
 MIN_FOLD_WINS = 3
-MIN_GAIN_PCT = 1.0
-BOOTSTRAP_DRAWS = 2000
-SEED = 0
 
 
 @dataclass(frozen=True)
@@ -139,42 +136,14 @@ def build_context_pairs(
     return pd.DataFrame(rows)
 
 
-def _design(frame: pd.DataFrame, columns: list[str]) -> np.ndarray:
-    return np.column_stack(
-        [np.ones(len(frame)), *(frame[c].to_numpy(float) for c in columns)]
-    )
-
-
-def _fit(frame: pd.DataFrame, columns: list[str]) -> np.ndarray:
-    beta, *_ = np.linalg.lstsq(
-        _design(frame, columns), frame["fppgNext"].to_numpy(float), rcond=None
-    )
-    return beta
-
-
 def _abs_errors(beta: np.ndarray, frame: pd.DataFrame, columns: list[str]):
-    predicted = _design(frame, columns) @ beta
+    predicted = design(frame, columns) @ beta
     return np.abs(frame["fppgNext"].to_numpy(float) - predicted)
-
-
-def _bootstrap_gain_pct(
-    prod_err: np.ndarray, ctx_err: np.ndarray
-) -> tuple[float, float, float]:
-    """Pooled MAE reduction (percent) of context vs production, with 95% CI."""
-    diffs = prod_err - ctx_err
-    rng = np.random.default_rng(SEED)
-    idx = rng.integers(0, len(diffs), size=(BOOTSTRAP_DRAWS, len(diffs)))
-    boot = 100 * diffs[idx].mean(axis=1) / prod_err.mean()
-    return (
-        float(100 * diffs.mean() / prod_err.mean()),
-        float(np.percentile(boot, 2.5)),
-        float(np.percentile(boot, 97.5)),
-    )
 
 
 def _coefficient_t_stats(frame: pd.DataFrame, columns: list[str]) -> dict[str, float]:
     """In-sample OLS t-statistics for the non-intercept columns."""
-    x = _design(frame, columns)
+    x = design(frame, columns)
     y = frame["fppgNext"].to_numpy(float)
     beta = np.linalg.lstsq(x, y, rcond=None)[0]
     dof = len(y) - x.shape[1]
@@ -205,8 +174,8 @@ def evaluate_spec(
             continue
         actual = test["fppgNext"].to_numpy(float)
         base = np.abs(actual - train["fppgNext"].mean())
-        prod = _abs_errors(_fit(train, prod_cols), test, prod_cols)
-        ctx = _abs_errors(_fit(train, ctx_cols), test, ctx_cols)
+        prod = _abs_errors(fit(train, prod_cols), test, prod_cols)
+        ctx = _abs_errors(fit(train, ctx_cols), test, ctx_cols)
         base_err.append(base)
         prod_err.append(prod)
         ctx_err.append(ctx)
@@ -226,7 +195,7 @@ def evaluate_spec(
     base_all = np.concatenate(base_err)
     prod_all = np.concatenate(prod_err)
     ctx_all = np.concatenate(ctx_err)
-    gain, lo, hi = _bootstrap_gain_pct(prod_all, ctx_all)
+    gain, lo, hi = bootstrap_gain_pct(prod_all, ctx_all)
     t_stats = _coefficient_t_stats(pairs, ctx_cols)
     helps = fold_wins >= MIN_FOLD_WINS and gain >= MIN_GAIN_PCT and lo > 0
     return {

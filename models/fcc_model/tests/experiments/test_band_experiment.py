@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from fcc_model.band_experiment import band_rows, evaluate_position
+from fcc_model.experiments.band_experiment import band_rows, evaluate_position
 
 TRANSITIONS = ["2021->2022", "2022->2023", "2023->2024", "2024->2025"]
 

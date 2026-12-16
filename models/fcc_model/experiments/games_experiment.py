@@ -33,7 +33,7 @@ over up to three seasons through N), `history+age` (adds age and age squared).
 reference): it asks whether history beats a flat average, and whether age beats history.
 Same rule, but descriptive only.
 
-Run: `uv run python -m fcc_model.games_experiment`.
+Run: `uv run python -m fcc_model.experiments.games_experiment`.
 """
 
 from __future__ import annotations
@@ -44,15 +44,14 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .context_experiment import _bootstrap_gain_pct
-from .history_experiment import POSITIONS
-from .long_history import (
+from ..long_history import (
     available_seasons,
     born_by_player,
     build_long_table,
     load_players_csv,
     player_profiles,
 )
+from .harness import POSITIONS, bootstrap_gain_pct
 
 FULL_SEASON = 17
 MIN_GAMES = 6
@@ -184,7 +183,7 @@ def compare(
     if not folds:
         return {**result, "helps": False}
     ref_all, chal_all = np.concatenate(ref_total), np.concatenate(chal_total)
-    gain, low, high = _bootstrap_gain_pct(ref_all, chal_all)
+    gain, low, high = bootstrap_gain_pct(ref_all, chal_all)
     games_ref, games_chal = np.concatenate(ref_games), np.concatenate(chal_games)
     return {
         **result,

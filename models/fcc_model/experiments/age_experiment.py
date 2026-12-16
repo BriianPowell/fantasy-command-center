@@ -21,7 +21,7 @@ held-out transitions, the pooled MAE reduction is at least `MIN_GAIN_PCT` percen
 the bootstrap 95% interval of that reduction excludes zero. One pass at one position
 out of 12 is suggestive, not conclusive.
 
-Run: `uv run python -m fcc_model.age_experiment`.
+Run: `uv run python -m fcc_model.experiments.age_experiment`.
 """
 
 from __future__ import annotations
@@ -32,19 +32,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .history_experiment import (
-    POSITIONS,
-    build_pairs,
-    compare,
-    ols,
-    season_table,
-)
-from .io import load_json_artifact, load_production_scores
-from .sleeper import (
+from ..io import load_json_artifact, load_production_scores
+from ..sleeper import (
     index_sleeper_players,
     match_sleeper_player,
     resolve_sleeper_players,
 )
+from .harness import POSITIONS, build_pairs, compare, ols, season_table
 
 CENTRE_AGE = 26.0
 CLIFF_AGE = 30.0

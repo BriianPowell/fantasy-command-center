@@ -53,7 +53,7 @@ Post-hoc diagnostic (added after seeing the first results, so descriptive only):
 `recency_diagnostic` fits nflverse on transitions within k seasons of the test one, to
 show whether older seasons help or hurt.
 
-Run: `uv run python -m fcc_model.source_experiment`.
+Run: `uv run python -m fcc_model.experiments.source_experiment`.
 """
 
 from __future__ import annotations
@@ -64,11 +64,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .context_experiment import _bootstrap_gain_pct
-from .history_experiment import POSITIONS, build_pairs, ols, season_table
-from .io import load_json_artifact, load_production_scores
-from .long_history import available_seasons, build_long_table
-from .names import normalize_name, strip_generational_suffix
+from ..io import load_json_artifact, load_production_scores
+from ..long_history import available_seasons, build_long_table
+from ..names import normalize_name, strip_generational_suffix
+from .harness import POSITIONS, bootstrap_gain_pct, build_pairs, ols, season_table
 
 NON_INFERIORITY_PCT = 1.0
 MIN_CORRELATION = 0.99
@@ -177,7 +176,7 @@ def collect_errors(
 
 
 def gain_summary(reference: np.ndarray, challenger: np.ndarray) -> dict[str, float]:
-    gain, low, high = _bootstrap_gain_pct(reference, challenger)
+    gain, low, high = bootstrap_gain_pct(reference, challenger)
     return {
         "mae_reference": round(float(reference.mean()), 3),
         "mae_challenger": round(float(challenger.mean()), 3),
