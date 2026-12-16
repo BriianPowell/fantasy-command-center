@@ -971,6 +971,35 @@ describe('buildDraftRecommendations with modeled rankings', () => {
     )
   })
 
+  it('states the games behind a projection when the model supplies them', () => {
+    const player = makePlayer({ id: 'wr-games', position: 'WR', searchRank: 5 })
+    const projection = (games?: number) => ({
+      playerId: player.id,
+      projectedPoints: 201.4,
+      games,
+      source: 'model:point-projections',
+    })
+
+    const notesFor = (games?: number) =>
+      buildDraftRecommendations({
+        leagueSettings,
+        notes: [],
+        players: [player],
+        projections: [projection(games)],
+        rankings: [modelRanking(player.id, 1, 1)],
+        unavailablePlayerIds: new Set(),
+      })[0].notes
+
+    expect(notesFor(13.6)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('201.4 projected points over 13.6 games'),
+      ])
+    )
+    expect(notesFor(undefined).some((note) => note.includes(' games'))).toBe(
+      false
+    )
+  })
+
   it('is deterministic for identical inputs', () => {
     const players = [
       makePlayer({ id: 'a', position: 'RB', searchRank: 20 }),

@@ -170,3 +170,50 @@ def test_unvalidated_positions_are_empty_but_present():
     assert artifact["positions"]["QB"]["n"] == 0
     assert artifact["positions"]["QB"]["projections"] == []
     assert artifact["positions"]["QB"]["trusted"] is False
+
+
+def _games_model(*, trusted: bool = True) -> dict:
+    fit = {"intercept": 2.0, "slope": 12.0, "trusted": trusted}
+    return {"positions": {"WR": fit}}
+
+
+def test_games_model_scales_totals_by_expected_games_not_17():
+    scores = _linear_scores(40).assign(games=17.0)
+
+    wr = build_point_projections_from_scores(
+        scores, SEASONS, games_model=_games_model()
+    )["positions"]["WR"]
+
+    top = wr["projections"][0]
+    assert top["projectedGames"] == 14.0  # 2 + 12 * (17 / 17)
+    assert top["projectedPoints"] == pytest.approx(
+        top["projectedFantasyPointsPerGame"] * 14.0, abs=0.1
+    )
+    assert top["projectedFloor"] == pytest.approx(
+        top["projectedFloorPerGame"] * 14.0, abs=0.1
+    )
+
+
+def test_games_model_uses_each_players_own_games_played():
+    scores = _linear_scores(40)
+    scores["games"] = [
+        17.0 if row.playerName.endswith("-39") else 8.5 for row in scores.itertuples()
+    ]
+
+    wr = build_point_projections_from_scores(
+        scores, SEASONS, games_model=_games_model()
+    )["positions"]["WR"]
+    games = {row["playerName"]: row["projectedGames"] for row in wr["projections"]}
+
+    assert games["WR-39"] == 14.0
+    assert games["WR-0"] == 8.0  # 2 + 12 * 0.5
+
+
+def test_untrusted_or_missing_games_model_keeps_the_flat_17():
+    scores = _linear_scores(40).assign(games=17.0)
+
+    for model in (None, _games_model(trusted=False)):
+        wr = build_point_projections_from_scores(scores, SEASONS, games_model=model)[
+            "positions"
+        ]["WR"]
+        assert {row["projectedGames"] for row in wr["projections"]} == {17.0}

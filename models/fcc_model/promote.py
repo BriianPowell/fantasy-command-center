@@ -183,6 +183,7 @@ def build_app_artifacts(
                     "projectedPoints": proj_row["projectedPoints"],
                     "floor": proj_row.get("projectedFloor"),
                     "ceiling": proj_row.get("projectedCeiling"),
+                    "games": proj_row.get("projectedGames"),
                     "source": "model:point-projections",
                 }
             )
@@ -269,6 +270,8 @@ def serialize_projections(projections: list[dict[str, Any]]) -> str:
             fields.append(f"floor: {_ts_number(projection['floor'])}")
         if projection.get("ceiling") is not None:
             fields.append(f"ceiling: {_ts_number(projection['ceiling'])}")
+        if projection.get("games") is not None:
+            fields.append(f"games: {_ts_number(projection['games'])}")
         fields.append(f"source: '{projection['source']}'")
         lines.append(f"  {{ {', '.join(fields)} }},")
     return (

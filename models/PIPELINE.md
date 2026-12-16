@@ -52,20 +52,20 @@ flowchart LR
 import → profiles → scores → correlations → weights → projections → [promote] → gates
 ```
 
-| Stage            | Plane crossing     | Needs                                                 | Output                                                                                                                                                                     |
-| ---------------- | ------------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **import**       | vendor → workspace | CSVs (validated against `ingest/schema_reports.json`) | `historical_player_seasons.json`, `advanced_player_rows.json`, `ingest_manifest.json`                                                                                      |
-| **profiles**     | workspace          | advanced rows (skipped when none imported)            | `team_oline_profiles.json`, `team_dline_profiles.json`                                                                                                                     |
-| **scores**       | workspace          | historical import                                     | `player_production_scores.json`                                                                                                                                            |
-| **correlations** | workspace          | scores + advanced rows (skipped when none imported)   | `correlations.json`                                                                                                                                                        |
-| **weights**      | workspace          | historical import + scores                            | `production_weight_validation.json`                                                                                                                                        |
-| **projections**  | workspace          | historical import + scores                            | `point_projections.json`                                                                                                                                                   |
-| **promote**      | workspace → export | scores + projections, Sleeper cache                   | `modelRankings.ts`, `modelProjections.ts`, `modelNotes.ts`, `modelManifest.ts`, local `app_promote_match_report.json`; the TS files are formatted with the repo's prettier |
-| **gates**        | checks all of it   | artifacts on disk                                     | recorded in `pipeline_manifest.json`; exit code 1 if any fail                                                                                                              |
+| Stage            | Plane crossing     | Needs                                                                                                  | Output                                                                                                                                                                     |
+| ---------------- | ------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **import**       | vendor → workspace | CSVs (validated against `ingest/schema_reports.json`)                                                  | `historical_player_seasons.json`, `advanced_player_rows.json`, `ingest_manifest.json`                                                                                      |
+| **profiles**     | workspace          | advanced rows (skipped when none imported)                                                             | `team_oline_profiles.json`, `team_dline_profiles.json`                                                                                                                     |
+| **scores**       | workspace          | historical import                                                                                      | `player_production_scores.json`                                                                                                                                            |
+| **correlations** | workspace          | scores + advanced rows (skipped when none imported)                                                    | `correlations.json`                                                                                                                                                        |
+| **weights**      | workspace          | historical import + scores                                                                             | `production_weight_validation.json`                                                                                                                                        |
+| **projections**  | workspace          | historical import + scores; `games_model.json` if present (`fcc games-model`, not part of `fcc build`) | `point_projections.json`                                                                                                                                                   |
+| **promote**      | workspace → export | scores + projections, Sleeper cache                                                                    | `modelRankings.ts`, `modelProjections.ts`, `modelNotes.ts`, `modelManifest.ts`, local `app_promote_match_report.json`; the TS files are formatted with the repo's prettier |
+| **gates**        | checks all of it   | artifacts on disk                                                                                      | recorded in `pipeline_manifest.json`; exit code 1 if any fail                                                                                                              |
 
 Flags: `--promote`, `--refresh-sleeper`, `--skip-import` (reuse the cached ingest), `--force-import` (import despite validation errors), `--precheck` (run `fcc check` first), `--scoring standard|half_ppr|ppr`, `--source <dir>`.
 
-Granular commands (`fetch`, `check`, `import`, `profiles`, `scores`, `correlations`, `weights`, `projections`, `promote`) exist for debugging. `fcc gates` re-checks the artifacts already on disk without rebuilding.
+Granular commands (`fetch`, `check`, `import`, `profiles`, `scores`, `correlations`, `weights`, `games-model`, `projections`, `promote`) exist for debugging. `fcc gates` re-checks the artifacts already on disk without rebuilding.
 
 Fail-fast rules:
 
@@ -96,7 +96,7 @@ Promote-related gates run only when a promote happened (or a match report exists
 
 1. Only promote writes under `src/data/generated/`. Never hand-edit those files.
 2. Serialized shapes follow `src/domain/types.ts` (`Ranking`, `Projection`, `PlayerNote`).
-3. Files: `modelRankings.ts` (target-season cohort, Sleeper `player_id` when matched), `modelProjections.ts` (FPTS/G plus floor/ceiling), `modelNotes.ts` (placeholder), `modelManifest.ts` (`targetSeason`, `generatedAt`, `exportSchemaVersion`, promote match counts).
+3. Files: `modelRankings.ts` (target-season cohort, Sleeper `player_id` when matched), `modelProjections.ts` (season points, floor/ceiling and expected `games`; without a games model every total assumes 17 games), `modelNotes.ts` (placeholder), `modelManifest.ts` (`targetSeason`, `generatedAt`, `exportSchemaVersion`, promote match counts).
 4. The Draft Room shows a **Model** chip (`<season> · <generated date>`) from `modelManifest` via `defaultInputs.ts`.
 5. Bump `exportSchemaVersion` (`manifest.py`) whenever the `Ranking` / `Projection` shapes change.
 6. Never commit `data/raw/`, `data/model/` or vendor CSVs.

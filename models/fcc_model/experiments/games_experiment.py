@@ -44,6 +44,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from ..games_model import (
+    FULL_SEASON,
+    MIN_GAMES,
+    MIN_TRAIN,
+    build_pairs,
+)
 from ..long_history import (
     available_seasons,
     born_by_player,
@@ -53,60 +59,10 @@ from ..long_history import (
 )
 from .harness import POSITIONS, bootstrap_gain_pct
 
-FULL_SEASON = 17
-MIN_GAMES = 6
-MIN_TRAIN = 30
 FOLD_SHARE = 0.75
 MIN_GAIN_PCT = 1.0
-HISTORY_SEASONS = 3
 
 GamesModel = Callable[[pd.DataFrame, pd.DataFrame], np.ndarray]
-
-
-def season_length(season: int) -> int:
-    return 16 if season < 2021 else 17
-
-
-def build_pairs(
-    table: pd.DataFrame, position: str, born: dict[tuple[str, str], Any]
-) -> tuple[pd.DataFrame, float]:
-    """Season N -> N+1 rows for qualified players, plus the share absent in N+1."""
-    rows = table[table["position"] == position].copy()
-    rows["year"] = rows["season"].astype(int)
-    rows["avail"] = rows["games"] / rows["year"].map(season_length)
-    by_player = {name: g.set_index("year") for name, g in rows.groupby("playerName")}
-    out: list[dict[str, Any]] = []
-    qualified = 0
-    for name, history in by_player.items():
-        for year in history.index:
-            now = history.loc[year]
-            if now["games"] < MIN_GAMES:
-                continue
-            qualified += 1
-            if year + 1 not in history.index:
-                continue
-            following = history.loc[year + 1]
-            window = history.loc[
-                [y for y in history.index if year - HISTORY_SEASONS < y <= year]
-            ]
-            born_on = born.get((name, position))
-            out.append(
-                {
-                    "transition": f"{year}->{year + 1}",
-                    "playerName": name,
-                    "fppg": float(now["fppg"]),
-                    "avail": float(now["avail"]),
-                    "avail_hist": float(window["avail"].mean()),
-                    "age": float(year + 1 - born_on.year) if born_on else np.nan,
-                    "gamesNext": float(
-                        following["games"] / season_length(year + 1) * FULL_SEASON
-                    ),
-                    "fppgNext": float(following["fppg"]),
-                }
-            )
-    pairs = pd.DataFrame(out)
-    absent = 1.0 - len(pairs) / qualified if qualified else float("nan")
-    return pairs, absent
 
 
 def _linear(columns: list[str]) -> GamesModel:

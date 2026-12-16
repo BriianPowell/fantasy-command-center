@@ -13,7 +13,7 @@ describe('formatModelVersion', () => {
   })
 
   it('formats the shipped export manifest', () => {
-    expect(defaultModelManifest.exportSchemaVersion).toBe(1)
+    expect(defaultModelManifest.exportSchemaVersion).toBe(2)
     expect(formatModelVersion(defaultModelManifest)).toMatch(
       /^\d{4} \u00b7 \d{4}-\d{2}-\d{2}$/
     )

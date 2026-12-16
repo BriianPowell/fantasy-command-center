@@ -49,3 +49,22 @@ def test_prettier_failure_is_reported(monkeypatch):
     )
     with pytest.raises(promote.FormatError, match="boom"):
         promote.format_generated_ts([Path("x.ts")])
+
+
+def test_projection_rows_carry_expected_games_when_present():
+    text = promote.serialize_projections(
+        [
+            {
+                "playerId": "1",
+                "projectedPoints": 200.5,
+                "floor": 150.0,
+                "ceiling": 250.0,
+                "games": 13.6,
+                "source": "model:point-projections",
+            },
+            {"playerId": "2", "projectedPoints": 100.0, "source": "model:x"},
+        ]
+    )
+
+    assert "games: 13.6" in text
+    assert text.count("games:") == 1

@@ -889,8 +889,13 @@ function buildRecommendationNotes(
         ? ''
         : ` (${formatSigned(projection.projectedPoints - replacementPoints)} vs replacement)`
 
+    const games =
+      projection.games === undefined
+        ? ''
+        : ` over ${projection.games.toFixed(1)} games`
+
     notes.push(
-      `${projection.projectedPoints.toFixed(1)} projected points${aboveReplacement}`
+      `${projection.projectedPoints.toFixed(1)} projected points${games}${aboveReplacement}`
     )
   }
 

@@ -12,11 +12,13 @@ from fcc_model.artifact_schemas import validate_artifact
 from fcc_model.config import SeasonModelConfig
 from fcc_model.correlations import MIN_OBSERVATIONS, build_correlations
 from fcc_model.fetch_fantasypros import run_fetch
+from fcc_model.games_model import build_games_model_artifact
 from fcc_model.ingest.pipeline_data import load_model_season_data
 from fcc_model.ingest.run import run_check, run_import
 from fcc_model.io import (
     load_historical_players,
     load_json_artifact,
+    load_optional_json_artifact,
     load_production_scores,
     write_json_artifact,
 )
@@ -283,10 +285,28 @@ def cmd_weights(args: argparse.Namespace) -> int:
 def cmd_projections(args: argparse.Namespace) -> int:
     config = _config_from_args(args)
     scores_df, meta = load_production_scores()
+    games_model = load_optional_json_artifact("games_model.json")
+    if games_model is None:
+        print("No games_model.json (run `fcc games-model`): assuming 17 games.")
     blob = build_point_projections_from_scores(
-        scores_df, config.seasons, generated_at=meta.get("generatedAt")
+        scores_df,
+        config.seasons,
+        generated_at=meta.get("generatedAt"),
+        games_model=games_model,
     )
     path = write_json_artifact("point_projections.json", blob)
+    print(f"Wrote {path}")
+    return 0
+
+
+def cmd_games_model(_args: argparse.Namespace) -> int:
+    artifact = build_games_model_artifact()
+    path = write_json_artifact("games_model.json", artifact)
+    for position, fit in artifact["positions"].items():
+        print(
+            f"{position}: n={fit['n']} games MAE {fit['cvMaeGames']} "
+            f"vs {fit['cvMaeFullSeason']} flat 17, trusted={fit['trusted']}"
+        )
     print(f"Wrote {path}")
     return 0
 
@@ -388,6 +408,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--refresh", action="store_true", help="Re-download the games.csv cache"
     )
     p_games.set_defaults(func=cmd_fetch_games)
+
+    p_games_model = sub.add_parser(
+        "games-model",
+        help="nflverse games played → data/model/games_model.json (expected games)",
+    )
+    p_games_model.set_defaults(func=cmd_games_model)
 
     p_nfl = sub.add_parser(
         "fetch-nflverse",

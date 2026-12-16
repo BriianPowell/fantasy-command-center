@@ -23,7 +23,11 @@ The 17-game reference is weak, so a post-hoc check compares upward (descriptive 
 
 Caveats. 16-22% of qualified players have no stats at all the next season (injured all year,
 retired, cut) and are not in the sample, so true bust risk is higher than the fitted games.
-Nothing is shipped yet: wiring it in means changing `ASSUMED_GAMES` use in `projections.py`
-and carrying expected games and a games-based floor into the export (a schema bump).
+**Shipped** as `fcc games-model` (`games_model.py`): one line per position from last
+season's availability to next season's games, fitted on nflverse, with the history and age
+terms left out (they add 0-3% and need data the FantasyPros table lacks at projection
+time). Projected totals, floor and ceiling use expected games (the per-game band is
+unchanged, so the band does not yet include games risk), and the export carries `games`
+(schema version 2).
 
 Module: [`games_experiment.py`](../games_experiment.py). Back to the [experiments index](../README.md).

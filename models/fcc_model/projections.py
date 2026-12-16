@@ -21,6 +21,7 @@ from .bands import (
     held_out_coverage,
     out_of_sample_residuals,
 )
+from .games_model import FULL_SEASON, expected_games, season_length
 from .stats import (
     linear_regression,
     mean,
@@ -143,8 +144,12 @@ def _project_latest_season(
     position: str,
     seasons: list[str],
     analysis: dict[str, Any],
+    games_model: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     latest = seasons[-1]
+    games_fit = ((games_model or {}).get("positions") or {}).get(position)
+    if games_fit is not None and not games_fit.get("trusted"):
+        games_fit = None
     fit = analysis["fit"]
     spec = analysis["band"]
     band = Band(
@@ -167,6 +172,17 @@ def _project_latest_season(
         )
         floor_rate = max(0.0, round1(float(band.floor(rate)), 1))
         ceiling_rate = max(0.0, round1(float(band.ceiling(rate)), 1))
+        if games_fit is None:
+            games = float(ASSUMED_GAMES)
+        else:
+            games = round1(
+                expected_games(
+                    games_fit["intercept"],
+                    games_fit["slope"],
+                    float(player["games"]) / season_length(int(latest)),
+                ),
+                1,
+            )
         projections.append(
             {
                 "playerName": player["playerName"],
@@ -175,9 +191,10 @@ def _project_latest_season(
                 "projectedFantasyPointsPerGame": rate,
                 "projectedFloorPerGame": floor_rate,
                 "projectedCeilingPerGame": ceiling_rate,
-                "projectedPoints": round1(rate * ASSUMED_GAMES, 1),
-                "projectedFloor": round1(floor_rate * ASSUMED_GAMES, 1),
-                "projectedCeiling": round1(ceiling_rate * ASSUMED_GAMES, 1),
+                "projectedGames": games,
+                "projectedPoints": round1(rate * games, 1),
+                "projectedFloor": round1(floor_rate * games, 1),
+                "projectedCeiling": round1(ceiling_rate * games, 1),
             }
         )
 
@@ -186,15 +203,25 @@ def _project_latest_season(
 
 
 def build_point_projections_from_scores(
-    scores: pd.DataFrame, seasons: list[str], *, generated_at: str | None = None
+    scores: pd.DataFrame,
+    seasons: list[str],
+    *,
+    generated_at: str | None = None,
+    games_model: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build the same artifact shape as data:projections."""
+    """Build the same artifact shape as data:projections.
+
+    With a `games_model` (see `games_model.py`), totals use each player's expected
+    games; without one every player is assumed to play `ASSUMED_GAMES`.
+    """
     positions: dict[str, Any] = {}
     for position in VALIDATED_POSITIONS:
         analysis = _analyze_position(scores, position, seasons)
         positions[position] = {
             **analysis,
-            "projections": _project_latest_season(scores, position, seasons, analysis),
+            "projections": _project_latest_season(
+                scores, position, seasons, analysis, games_model
+            ),
         }
 
     return {
@@ -203,7 +230,8 @@ def build_point_projections_from_scores(
         "minObservations": MIN_OBSERVATIONS,
         "floorQuantile": FLOOR_QUANTILE,
         "ceilingQuantile": CEILING_QUANTILE,
-        "assumedGames": ASSUMED_GAMES,
+        "assumedGames": ASSUMED_GAMES if games_model is None else FULL_SEASON,
+        "gamesModel": games_model is not None,
         "predictor": PREDICTOR,
         "source": "fcc_model (python)",
         "positions": positions,

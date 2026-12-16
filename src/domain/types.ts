@@ -145,6 +145,8 @@ export interface Projection {
   projectedPoints: number
   floor?: number
   ceiling?: number
+  /** Expected games played behind `projectedPoints`; absent means a flat 17. */
+  games?: number
   source: string
 }
 

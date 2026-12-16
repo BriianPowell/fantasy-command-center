@@ -33,6 +33,13 @@ def load_json_artifact(name: str) -> dict[str, Any]:
     return blob
 
 
+def load_optional_json_artifact(name: str) -> dict[str, Any] | None:
+    """The artifact, or None when it has not been built."""
+    if not (DATA_MODEL / name).is_file():
+        return None
+    return load_json_artifact(name)
+
+
 def write_json_artifact(name: str, payload: dict[str, Any]) -> str:
     validate_artifact(name, payload)  # fail before touching disk
     path = DATA_MODEL / name

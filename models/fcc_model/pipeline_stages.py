@@ -13,6 +13,7 @@ from fcc_model.ingest.source import SourceResolutionError
 from fcc_model.io import (
     load_historical_players,
     load_json_artifact,
+    load_optional_json_artifact,
     load_production_scores,
     write_json_artifact,
 )
@@ -163,11 +164,19 @@ def stage_weights(config: SeasonModelConfig) -> StageResult:
 
 def stage_projections(config: SeasonModelConfig) -> StageResult:
     scores_df, meta = load_production_scores()
+    games_model = load_optional_json_artifact("games_model.json")
     blob = build_point_projections_from_scores(
-        scores_df, config.seasons, generated_at=meta.get("generatedAt")
+        scores_df,
+        config.seasons,
+        generated_at=meta.get("generatedAt"),
+        games_model=games_model,
     )
     path = write_json_artifact("point_projections.json", blob)
-    return _stage("projections", {"point_projections.json": path})
+    return _stage(
+        "projections",
+        {"point_projections.json": path},
+        gamesModel=games_model is not None,
+    )
 
 
 def stage_promote(

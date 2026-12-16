@@ -147,6 +147,7 @@ class ProjectionRow(_Strict):
     projected_fantasy_points_per_game: float
     projected_floor_per_game: float
     projected_ceiling_per_game: float
+    projected_games: float | None = None
     projected_points: float
     projected_floor: float
     projected_ceiling: float
@@ -184,9 +185,29 @@ class ProjectionsArtifact(_Strict):
     floor_quantile: float
     ceiling_quantile: float
     assumed_games: int
+    games_model: bool = False
     predictor: str
     source: str
     positions: dict[str, PositionProjections]
+
+
+class PositionGamesModel(_Strict):
+    n: int
+    intercept: float
+    slope: float
+    folds: int
+    cv_mae_games: float | None = None
+    cv_mae_full_season: float | None = None
+    absent_share: float | None = None
+    trusted: bool
+
+
+class GamesModelArtifact(_Strict):
+    generated_at: str
+    seasons: list[str]
+    full_season: int
+    source: str
+    positions: dict[str, PositionGamesModel]
 
 
 # --- weights ----------------------------------------------------------------
@@ -390,6 +411,7 @@ ARTIFACT_MODELS: dict[str, type[BaseModel]] = {
     "ingest_manifest.json": IngestManifestArtifact,
     "player_production_scores.json": ScoresArtifact,
     "point_projections.json": ProjectionsArtifact,
+    "games_model.json": GamesModelArtifact,
     "production_weight_validation.json": WeightValidationArtifact,
     "team_oline_profiles.json": OlineProfilesArtifact,
     "team_dline_profiles.json": DlineProfilesArtifact,

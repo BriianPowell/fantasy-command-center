@@ -26,6 +26,7 @@
     "data:correlations": "uv run fcc correlations",
     "data:scores": "uv run fcc scores",
     "data:weights": "uv run fcc weights",
+    "data:games": "uv run fcc games-model",
     "data:projections": "uv run fcc projections",
     "data:promote": "uv run fcc promote",
     "data:build": "uv run fcc build",

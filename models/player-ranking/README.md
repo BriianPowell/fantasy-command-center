@@ -49,7 +49,8 @@ npm run data:profiles       # team_oline_profiles.json + team_dline_profiles.jso
 npm run data:scores         # player_production_scores.json (Python fcc)
 npm run data:correlations   # correlations.json (requires scores artifact)
 npm run data:weights        # production_weight_validation.json (re-validate before editing models/fcc_model/specs.py)
-npm run data:projections    # point_projections.json (calibrated FPTS/G projection + floor/ceiling)
+npm run data:games          # games_model.json (expected games, from nflverse; optional, run before projections)
+npm run data:projections    # point_projections.json (calibrated FPTS/G projection + floor/ceiling, scaled by expected games)
 npm run data:promote        # src/data/generated/modelRankings.ts + modelProjections.ts (Sleeper match)
 ```
 
@@ -74,18 +75,19 @@ beside the existing one rather than editing it.
 
 ## Artifacts
 
-| File                                | Produced by         | Contents                                                                                                                            |
-| ----------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `historical_player_seasons.json`    | `data:import`       | `HistoricalPlayerSeason[]` for every player-season                                                                                  |
-| `ingest_manifest.json`              | `data:import`       | Per-file validation status for the run                                                                                              |
-| `advanced_player_rows.json`         | `data:import`       | Parsed advanced QB/RB/WR/TE rows for profiles/correlations                                                                          |
-| `team_oline_profiles.json`          | `data:profiles`     | Pass-protection and run-blocking scores, ranks, tiers                                                                               |
-| `team_dline_profiles.json`          | `data:profiles`     | Pass-rush and takeaway scores, ranks, tiers                                                                                         |
-| `player_production_scores.json`     | `data:scores`       | 0–100 production score per player-season                                                                                            |
-| `correlations.json`                 | `data:correlations` | Fitted relationships and the model weights they imply                                                                               |
-| `production_weight_validation.json` | `data:weights`      | Per-metric next-season predictive validation and the weights it implies                                                             |
-| `point_projections.json`            | `data:projections`  | Calibrated FPTS/G-to-next-season-FPTS/G curve, its validation, and projected FPTS/G + floor/ceiling for the latest season's players |
-| `app_promote_match_report.json`     | `data:promote`      | Sleeper ID match status for the promoted cohort                                                                                     |
+| File                                | Produced by         | Contents                                                                                                                                           |
+| ----------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `historical_player_seasons.json`    | `data:import`       | `HistoricalPlayerSeason[]` for every player-season                                                                                                 |
+| `ingest_manifest.json`              | `data:import`       | Per-file validation status for the run                                                                                                             |
+| `advanced_player_rows.json`         | `data:import`       | Parsed advanced QB/RB/WR/TE rows for profiles/correlations                                                                                         |
+| `team_oline_profiles.json`          | `data:profiles`     | Pass-protection and run-blocking scores, ranks, tiers                                                                                              |
+| `team_dline_profiles.json`          | `data:profiles`     | Pass-rush and takeaway scores, ranks, tiers                                                                                                        |
+| `player_production_scores.json`     | `data:scores`       | 0–100 production score per player-season                                                                                                           |
+| `correlations.json`                 | `data:correlations` | Fitted relationships and the model weights they imply                                                                                              |
+| `production_weight_validation.json` | `data:weights`      | Per-metric next-season predictive validation and the weights it implies                                                                            |
+| `games_model.json`                  | `data:games`        | Per-position line from last season's availability to next season's games (nflverse), with its held-out check; optional input to `data:projections` |
+| `point_projections.json`            | `data:projections`  | Calibrated FPTS/G-to-next-season-FPTS/G curve, its validation, and projected FPTS/G + floor/ceiling for the latest season's players                |
+| `app_promote_match_report.json`     | `data:promote`      | Sleeper ID match status for the promoted cohort                                                                                                    |
 
 `data:promote` joins vendor names to Sleeper with generational suffix stripping,
 a small alias table in `fcc_model/names.py` (nicknames / stage names), and
@@ -133,9 +135,11 @@ with the same leave-one-transition-out CV and trusted gate as the sections
 above. Floor and ceiling come from the 20th/80th percentile of real
 out-of-fold residuals (an empirical ~60% band grounded in this exact
 calibration's actual historical misses, not an assumed distribution), and
-the calibrated rate scales to a season-total `projectedPoints` by a flat
-17-game assumption — not availability-adjusted, matching this model's
-"rates, not totals" philosophy elsewhere.
+the calibrated rate scales to a season-total `projectedPoints` by each
+player's expected games from `games_model.json` (`data:games`; see
+`experiments/results/games.md`), or by a flat 17 when that artifact has not been
+built. The per-game floor and ceiling are scaled the same way, so they do not yet
+include games risk.
 
 This is a deliberate, narrow scope decision, not an oversight: the model
 stays a validated grading/ranking tool with a point-value bridge on top,

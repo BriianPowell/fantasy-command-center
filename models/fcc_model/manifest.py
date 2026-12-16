@@ -15,7 +15,7 @@ from .schemas import (
     StageResult,
 )
 
-EXPORT_SCHEMA_VERSION = 1
+EXPORT_SCHEMA_VERSION = 2
 
 
 def _artifact_records(extra: set[str] | None = None) -> list[ArtifactRecord]:
