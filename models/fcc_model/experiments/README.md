@@ -4,8 +4,8 @@ Each module asks one question about the projection model and answers it with a
 leave-one-transition-out backtest, a pooled-error bootstrap, and a decision rule written
 in the module docstring **before** the first run. Nothing in this folder is imported by
 the shipped pipeline (`pipeline.py`, `projections.py`, `promote.py`); experiments import
-from the pipeline, never the other way. Write-ups with the full tables are in
-[`models/player-ranking/README.md`](../../player-ranking/README.md).
+from the pipeline, never the other way. Each module links to a short write-up with the full tables in [`results/`](results/). The
+ranking model's runbook is [`models/player-ranking/README.md`](../../player-ranking/README.md).
 
 Run any of them from the repo root:
 
@@ -16,19 +16,19 @@ uv run pytest models/fcc_model/tests/experiments -q
 
 ## Index
 
-| Module                    | Question                                                                      | Result                                                                           | Shipped?                        |
-| ------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------- |
-| `history_experiment`      | Does the fit beat persistence, and does history, TD rate or opportunity help? | Raw points per game beats the old rank-scaled score; nothing else clears the bar | Yes: fit on raw points per game |
-| `context_experiment`      | Do line and QB context improve projections (#33)?                             | No                                                                               | No                              |
-| `opportunity_experiment`  | Do WOPR, red-zone share, break rate help (#39)?                               | Only WR WOPR and air share, barely                                               | No                              |
-| `vegas_experiment`        | Do implied team totals help (#41)?                                            | No                                                                               | No (fetch command kept)         |
-| `age_experiment`          | Does age help (#40)?                                                          | WR only                                                                          | No                              |
-| `band_experiment`         | Is the floor/ceiling band calibrated?                                         | Too wide when low, too narrow when high                                          | Yes: power-law spread (#46)     |
-| `long_history_experiment` | Do age and a second season help on 20 seasons of nflverse?                    | Some WR and second-season signal, none pass the strict rule                      | No                              |
-| `source_experiment`       | Can nflverse replace FantasyPros as the source?                               | No: coverage 95-97%, RB/WR/TE 1-3% worse, long history hurts                     | No                              |
-| `xfp_experiment`          | Does an expected-points luck correction help?                                 | Under 1% at WR/TE, nothing ships                                                 | No                              |
-| `games_experiment`        | Does projecting games played beat assuming 17?                                | Yes at every position (14-23% on total points)                                   | Not yet wired in                |
-| `team_share_experiment`   | Do team point share, player share and trend help?                             | One pass in 12 (QB trend); team share does nothing                               | No                              |
+| Module                                               | Question                                                                      | Result                                                                           | Shipped?                        |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------- |
+| [`history_experiment`](results/history.md)           | Does the fit beat persistence, and does history, TD rate or opportunity help? | Raw points per game beats the old rank-scaled score; nothing else clears the bar | Yes: fit on raw points per game |
+| [`context_experiment`](results/context.md)           | Do line and QB context improve projections (#33)?                             | No                                                                               | No                              |
+| [`opportunity_experiment`](results/opportunity.md)   | Do WOPR, red-zone share, break rate help (#39)?                               | Only WR WOPR and air share, barely                                               | No                              |
+| [`vegas_experiment`](results/vegas.md)               | Do implied team totals help (#41)?                                            | No                                                                               | No (fetch command kept)         |
+| [`age_experiment`](results/age.md)                   | Does age help (#40)?                                                          | WR only                                                                          | No                              |
+| [`band_experiment`](results/band.md)                 | Is the floor/ceiling band calibrated?                                         | Too wide when low, too narrow when high                                          | Yes: power-law spread (#46)     |
+| [`long_history_experiment`](results/long-history.md) | Do age and a second season help on 20 seasons of nflverse?                    | Some WR and second-season signal, none pass the strict rule                      | No                              |
+| [`source_experiment`](results/source.md)             | Can nflverse replace FantasyPros as the source?                               | No: coverage 95-97%, RB/WR/TE 1-3% worse, long history hurts                     | No                              |
+| [`xfp_experiment`](results/xfp.md)                   | Does an expected-points luck correction help?                                 | Under 1% at WR/TE, nothing ships                                                 | No                              |
+| [`games_experiment`](results/games.md)               | Does projecting games played beat assuming 17?                                | Yes at every position (14-23% on total points)                                   | Not yet wired in                |
+| [`team_share_experiment`](results/team-share.md)     | Do team point share, player share and trend help?                             | One pass in 12 (QB trend); team share does nothing                               | No                              |
 
 ## Conventions
 
