@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 from .io import write_json_artifact
 from .manifest import EXPORT_SCHEMA_VERSION
 from .paths import GENERATED_TS, REPO_ROOT
@@ -18,6 +20,7 @@ from .sleeper import (
 from .stats import round1
 
 PROJECTION_POSITIONS = frozenset({"QB", "RB", "WR", "TE"})
+FULL_SEASON = 17
 GENERATOR_NOTE = "models/fcc_model/promote.py"
 
 # Reference league for the exported global `rank` (value over replacement).
@@ -35,8 +38,9 @@ def replacement_levels(
     teams: int = REFERENCE_TEAMS,
     starters: dict[str, int] | None = None,
     flex_slots: int = REFERENCE_FLEX_SLOTS,
+    key: str = "sort_points",
 ) -> dict[str, float]:
-    """Points of the best non-starter at each position.
+    """Points (`key`) of the best non-starter at each position.
 
     Starters are teams x slots per position; flex slots go greedily to the best
     remaining RB/WR/TE. A pool shorter than demand falls back to its weakest
@@ -45,7 +49,7 @@ def replacement_levels(
     starters = REFERENCE_STARTERS if starters is None else starters
     points = {
         position: sorted(
-            (row["sort_points"] for row in rows if row["position"] == position),
+            (row[key] for row in rows if row["position"] == position),
             reverse=True,
         )
         for position in starters
@@ -69,6 +73,42 @@ def replacement_levels(
         for position, values in points.items()
         if values
     }
+
+
+def _number(value: Any) -> float | None:
+    return None if value is None or pd.isna(value) else float(value)
+
+
+def season_value_inputs(
+    proj_row: dict[str, Any] | None, points_per_game: float | None
+) -> tuple[float, float]:
+    """Full-health season points and expected games for one player.
+
+    Replacement is judged at full-season rates, and games enter only through
+    `value_over_replacement`. K/DEF and unmatched players have no games model
+    and count as a full season.
+    """
+    row = proj_row or {}
+    rate = _number(row.get("projectedFantasyPointsPerGame"))
+    if rate is None:
+        return round1((_number(points_per_game) or 0.0) * FULL_SEASON, 1), float(
+            FULL_SEASON
+        )
+    games = _number(row.get("projectedGames"))
+    games = FULL_SEASON if games is None else games
+    return round1(rate * FULL_SEASON, 1), min(games, float(FULL_SEASON))
+
+
+def value_over_replacement(
+    full_season_points: float, games: float, level: float
+) -> float:
+    """Points above a replacement player over the season.
+
+    A manager covers missed games with a replacement player, not zero, so
+    `rate x games + replacement rate x (17 - games) - replacement total`
+    reduces to the rate edge times the games actually played.
+    """
+    return round1((full_season_points - level) * games / FULL_SEASON, 1)
 
 
 def tier_for_position_rank(position_rank: int | None) -> int | None:
@@ -164,6 +204,9 @@ def build_app_artifacts(
             if proj_row
             else round1((player.get("fantasyPointsPerGame") or 0) * 17, 1)
         )
+        full_points, games = season_value_inputs(
+            proj_row, player.get("fantasyPointsPerGame")
+        )
         ranking_rows.append(
             {
                 "player_id": match["player_id"],
@@ -173,6 +216,8 @@ def build_app_artifacts(
                 "position": player["position"],
                 "production_score": player.get("productionScore"),
                 "sort_points": sort_points,
+                "full_season_points": full_points,
+                "games": games,
             }
         )
 
@@ -193,10 +238,10 @@ def build_app_artifacts(
     # Global rank is value over replacement, so a QB's raw point lead does not
     # outrank scarcer positions. Deterministic: VOR desc, then production score
     # desc, then position rank, then id.
-    levels = replacement_levels(ranking_deduped)
+    levels = replacement_levels(ranking_deduped, key="full_season_points")
     for row in ranking_deduped:
-        row["value_over_replacement"] = round1(
-            row["sort_points"] - levels.get(row["position"], 0), 1
+        row["value_over_replacement"] = value_over_replacement(
+            row["full_season_points"], row["games"], levels.get(row["position"], 0)
         )
     ranking_deduped.sort(
         key=lambda row: (

@@ -5,6 +5,36 @@ import {
 } from './positionUtils'
 import type { LeagueSettings, Player, Position, Projection } from './types'
 
+const FULL_SEASON_GAMES = 17
+
+/** Points over a healthy season. Without a games estimate the total is used. */
+export function fullSeasonPoints(projection: Projection): number {
+  return projection.games && projection.games > 0
+    ? (projection.projectedPoints / projection.games) * FULL_SEASON_GAMES
+    : projection.projectedPoints
+}
+
+/**
+ * Season points above a replacement player. Missed games are covered by
+ * replacement, so this is the per-game edge times games expected to be played
+ * (`rate x games + replacement rate x missed - replacement total`).
+ * `replacementPoints` is a full-season level from `computeReplacementPoints`.
+ */
+export function valueOverReplacement(
+  projection: Projection,
+  replacementPoints: number
+): number {
+  const games = Math.min(
+    projection.games ?? FULL_SEASON_GAMES,
+    FULL_SEASON_GAMES
+  )
+
+  return (
+    ((fullSeasonPoints(projection) - replacementPoints) * games) /
+    FULL_SEASON_GAMES
+  )
+}
+
 /**
  * Replacement level per position: the projected points of the best player a
  * team would NOT start in this league (value-over-replacement baseline).
@@ -21,7 +51,7 @@ export function computeReplacementPoints(
   const pointsByPlayerId = new Map(
     projections.map((projection) => [
       projection.playerId,
-      projection.projectedPoints,
+      fullSeasonPoints(projection),
     ])
   )
   const pointsByPosition = new Map<Position, number[]>()

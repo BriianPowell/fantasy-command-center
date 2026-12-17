@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { computeReplacementPoints } from './replacementLevel'
+import {
+  computeReplacementPoints,
+  fullSeasonPoints,
+  valueOverReplacement,
+} from './replacementLevel'
 import type { LeagueSettings, Player, Position, Projection } from './types'
 
 function settings(
@@ -116,5 +120,38 @@ describe('computeReplacementPoints', () => {
     )
 
     expect(levels.size).toBe(0)
+  })
+})
+
+describe('valueOverReplacement', () => {
+  const base = { playerId: 'p', source: 'test' }
+
+  it('rescales a games-adjusted total back to a full-season rate', () => {
+    expect(
+      fullSeasonPoints({ ...base, projectedPoints: 136, games: 8.5 })
+    ).toBe(272)
+    expect(fullSeasonPoints({ ...base, projectedPoints: 250 })).toBe(250)
+  })
+
+  it('credits the per-game edge for the games played, not the season total', () => {
+    // 16 ppg over 8.5 games against a 255-point (15 ppg) replacement.
+    const projection = { ...base, projectedPoints: 136, games: 8.5 }
+
+    expect(valueOverReplacement(projection, 255)).toBe(8.5)
+  })
+
+  it('matches the old points-above-replacement when no games are given', () => {
+    expect(valueOverReplacement({ ...base, projectedPoints: 300 }, 240)).toBe(
+      60
+    )
+  })
+
+  it('keeps an injury-prone star above a healthy replacement-level player', () => {
+    const star = { ...base, projectedPoints: 160, games: 8 }
+    const filler = { ...base, projectedPoints: 210 }
+
+    expect(valueOverReplacement(star, 200)).toBeGreaterThan(
+      valueOverReplacement(filler, 200)
+    )
   })
 })

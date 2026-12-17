@@ -6,7 +6,12 @@ from typing import Any
 
 import pandas as pd
 
-from .promote import build_app_artifacts, replacement_levels
+from .promote import (
+    build_app_artifacts,
+    replacement_levels,
+    season_value_inputs,
+    value_over_replacement,
+)
 from .stats import round1
 
 
@@ -48,6 +53,7 @@ def build_model_cohort(
         return {
             "projectedFantasyPointsPerGame": hit.get("projectedFantasyPointsPerGame"),
             "projectedPoints": hit.get("projectedPoints"),
+            "projectedGames": hit.get("projectedGames"),
             "projectedFloor": hit.get("projectedFloor"),
             "projectedCeiling": hit.get("projectedCeiling"),
         }
@@ -64,19 +70,28 @@ def build_model_cohort(
     )
 
     # Same ordering as the exported global rank: value over replacement.
+    inputs = [
+        season_value_inputs(
+            {
+                "projectedFantasyPointsPerGame": row.get(
+                    "projectedFantasyPointsPerGame"
+                ),
+                "projectedGames": row.get("projectedGames"),
+            },
+            row.get("fantasyPointsPerGame"),
+        )
+        for row in cohort.to_dict("records")
+    ]
     levels = replacement_levels(
         [
-            {"position": position, "sort_points": points}
-            for position, points in zip(
-                cohort["position"], cohort["sortPoints"], strict=True
-            )
-        ]
+            {"position": position, "full_season_points": full}
+            for position, (full, _) in zip(cohort["position"], inputs, strict=True)
+        ],
+        key="full_season_points",
     )
     cohort["valueOverReplacement"] = [
-        round1(points - levels.get(position, 0.0), 1)
-        for position, points in zip(
-            cohort["position"], cohort["sortPoints"], strict=True
-        )
+        value_over_replacement(full, games, levels.get(position, 0.0))
+        for position, (full, games) in zip(cohort["position"], inputs, strict=True)
     ]
     cohort = cohort.sort_values("valueOverReplacement", ascending=False).reset_index(
         drop=True

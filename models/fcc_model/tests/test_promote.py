@@ -148,3 +148,35 @@ def test_global_rank_is_value_over_replacement_not_raw_points():
 
     assert qbs[0]["sort_points"] > rbs[0]["sort_points"]
     assert best_rb > best_qb
+
+
+def test_value_over_replacement_fills_missed_games_with_replacement():
+    from fcc_model.promote import season_value_inputs, value_over_replacement
+
+    # 20 ppg player against a 15 ppg replacement (255 over 17 games).
+    full, games = season_value_inputs(
+        {"projectedFantasyPointsPerGame": 20.0, "projectedGames": 8.5}, None
+    )
+    assert (full, games) == (340.0, 8.5)
+    # Half the games: half the edge, not 340/2 - 255 below replacement.
+    assert value_over_replacement(full, games, 255.0) == 42.5
+    assert value_over_replacement(full, 17.0, 255.0) == 85.0
+
+
+def test_season_value_inputs_treat_missing_projection_as_full_season():
+    from fcc_model.promote import season_value_inputs
+
+    assert season_value_inputs(None, 10.0) == (170.0, 17.0)
+    assert season_value_inputs(
+        {"projectedFantasyPointsPerGame": 10.0, "projectedGames": float("nan")}, None
+    ) == (170.0, 17.0)
+    assert season_value_inputs(None, None) == (0.0, 17.0)
+
+
+def test_injury_prone_star_outranks_a_replacement_level_full_timer():
+    from fcc_model.promote import value_over_replacement
+
+    level = 200.0
+    star = value_over_replacement(340.0, 8.0, level)
+    filler = value_over_replacement(210.0, 17.0, level)
+    assert star > filler

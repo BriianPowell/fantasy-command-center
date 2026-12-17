@@ -1,3 +1,4 @@
+import { valueOverReplacement } from './replacementLevel'
 import type { Player, Projection, Ranking } from './types'
 
 export function comparePlayersBySearchRank(a: Player, b: Player): number {
@@ -22,7 +23,9 @@ export function scoreDraftPlayerValue(
     ? Math.max(0, 120 - ranking.rank)
     : scoreSleeperSearchRank(player.searchRank)
   const projectionScore = projection
-    ? (projection.projectedPoints - (replacementPoints ?? 0)) * 2
+    ? (replacementPoints === undefined
+        ? projection.projectedPoints
+        : valueOverReplacement(projection, replacementPoints)) * 2
     : 0
   const tierBonus = ranking?.tier ? Math.max(0, 12 - ranking.tier * 2) : 0
 

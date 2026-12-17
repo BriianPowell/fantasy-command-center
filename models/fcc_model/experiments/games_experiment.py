@@ -111,7 +111,9 @@ def compare(
     pairs: pd.DataFrame,
     challenger: GamesModel,
     reference: GamesModel = _full_season,
+    subset: Callable[[pd.DataFrame], pd.Series] | None = None,
 ) -> dict[str, Any]:
+    """Leave one transition out; score only the `subset` rows of it if given."""
     ref_total: list[np.ndarray] = []
     chal_total: list[np.ndarray] = []
     ref_games: list[np.ndarray] = []
@@ -120,6 +122,8 @@ def compare(
     for transition in sorted(pairs["transition"].unique()):
         train = pairs[pairs["transition"] != transition]
         test = pairs[pairs["transition"] == transition]
+        if subset is not None:
+            test = test[subset(test)]
         if len(train) < MIN_TRAIN or test.empty:
             continue
         rate = _rate_model(train, test)

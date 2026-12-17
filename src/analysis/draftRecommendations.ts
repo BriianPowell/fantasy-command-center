@@ -25,7 +25,10 @@ import {
   getPrimaryPosition,
   isPositionConfiguredForLeague,
 } from '../domain/positionUtils'
-import { computeReplacementPoints } from '../domain/replacementLevel'
+import {
+  computeReplacementPoints,
+  valueOverReplacement,
+} from '../domain/replacementLevel'
 import type {
   DraftRecommendation,
   DraftState,
@@ -887,7 +890,7 @@ function buildRecommendationNotes(
     const aboveReplacement =
       replacementPoints === undefined
         ? ''
-        : ` (${formatSigned(projection.projectedPoints - replacementPoints)} vs replacement)`
+        : ` (${formatSigned(valueOverReplacement(projection, replacementPoints))} vs replacement)`
 
     const games =
       projection.games === undefined
