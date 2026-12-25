@@ -264,4 +264,79 @@ describe('FilmRoomModule', () => {
 
     expect(screen.getByText('Trending Kicker')).toBeInTheDocument()
   })
+
+  it('flags a bench player the model clearly prefers and shows projections', () => {
+    render(
+      <FilmRoomModule
+        data={{
+          ...baseLeagueData,
+          players: [
+            ...baseLeagueData.players,
+            {
+              fullName: 'Bench Quarterback',
+              id: 'bench-qb',
+              positions: ['QB'],
+              providerPlayerId: 'bench-qb',
+              team: 'DAL',
+            },
+          ],
+          weekly: {
+            matchups: [
+              {
+                matchupId: 1,
+                playerIds: ['starter-qb', 'bench-qb'],
+                playerPoints: {},
+                points: 0,
+                starterPoints: [],
+                starters: ['starter-qb'],
+                teamId: 'team-1',
+              },
+            ],
+            transactions: [],
+            trendingAdds: [
+              { count: 345, playerId: 'trending-wr', type: 'add' },
+            ],
+            week: 5,
+          },
+        }}
+        isMinimized={false}
+        onToggleMinimized={vi.fn()}
+        projections={[
+          { playerId: 'starter-qb', projectedPoints: 170, source: 'test' },
+          { playerId: 'bench-qb', projectedPoints: 255, source: 'test' },
+          { playerId: 'trending-wr', projectedPoints: 204, source: 'test' },
+        ]}
+        selectedTeamId="team-1"
+      />
+    )
+
+    expect(screen.getByText('Consider swap')).toBeInTheDocument()
+    expect(screen.getByText('Bench Quarterback +5.0/g')).toBeInTheDocument()
+    expect(screen.getByText('10.0 proj/g')).toBeInTheDocument()
+    expect(screen.getByText('12.0 proj/g')).toBeInTheDocument()
+  })
+
+  it('still shows waiver signals and trends when matchups are missing', () => {
+    render(
+      <FilmRoomModule
+        data={{
+          ...baseLeagueData,
+          weekly: {
+            matchups: [],
+            transactions: [],
+            trendingAdds: [
+              { count: 345, playerId: 'trending-wr', type: 'add' },
+            ],
+          },
+        }}
+        isMinimized={false}
+        onToggleMinimized={vi.fn()}
+        selectedTeamId="team-1"
+      />
+    )
+
+    expect(screen.getByText('Week TBD')).toBeInTheDocument()
+    expect(screen.getByText('345 adds')).toBeInTheDocument()
+    expect(screen.getByText('Sleeper rank 40')).toBeInTheDocument()
+  })
 })

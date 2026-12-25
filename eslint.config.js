@@ -1,6 +1,6 @@
 import js from '@eslint/js'
 import prettier from 'eslint-config-prettier/flat'
-import importPlugin from 'eslint-plugin-import'
+import importPlugin from 'eslint-plugin-import-x'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import globals from 'globals'
@@ -31,21 +31,21 @@ export default [
       },
     },
     settings: {
-      'import/resolver': {
+      'import-x/resolver': {
         typescript: {
           project: './tsconfig.json',
         },
       },
     },
     plugins: {
-      import: importPlugin,
+      'import-x': importPlugin,
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
       'eol-last': ['error', 'always'],
-      'import/order': [
+      'import-x/order': [
         'error',
         {
           alphabetize: {

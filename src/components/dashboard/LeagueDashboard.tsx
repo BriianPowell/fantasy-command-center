@@ -105,6 +105,7 @@ export function LeagueDashboard({
         data={data}
         isMinimized={minimizedModules.filmRoom}
         onToggleMinimized={() => onToggleModule('filmRoom')}
+        projections={defaultProjections}
         selectedTeamId={selectedTeamId}
       />
       <DraftRoomModule

@@ -246,10 +246,6 @@ export function App() {
         ? resolveWeeklyInsightsWeek(nflStateResult.value)
         : undefined
 
-    if (!weeklyInsightsWeek) {
-      return
-    }
-
     const weeklyData = await loadWeeklyLeagueData(
       loadedLeagues,
       weeklyInsightsWeek
@@ -404,9 +400,15 @@ function resolveWeeklyInsightsWeek(nflState: NflState): number | undefined {
   return nflState.displayWeek ?? nflState.week
 }
 
+/**
+ * Weekly insights come from independent sources, so one failing must not hide the
+ * rest: trending adds and waiver signals need no NFL week or matchup, and a league
+ * whose matchups fail to load still gets them. `week` is undefined when Sleeper's
+ * NFL state was unavailable; matchups and transactions are then skipped.
+ */
 async function loadWeeklyLeagueData(
   leagues: NormalizedLeagueData[],
-  week: number
+  week: number | undefined
 ): Promise<{
   dataByLeagueId: Map<string, WeeklyLeagueData>
   warnings: string[]
@@ -427,38 +429,47 @@ async function loadWeeklyLeagueData(
   // Never warns: before the first weekly build there is simply no file.
   const waiverSignals = await loadWaiverSignals()
 
-  const leagueResults = await Promise.allSettled(
+  await Promise.all(
     leagues.map(async (league) => {
+      const leagueId = league.league.id
+      const attempt = async <T,>(
+        label: string,
+        load: (week: number) => Promise<T>,
+        fallback: T
+      ): Promise<T> => {
+        if (week === undefined) {
+          return fallback
+        }
+
+        try {
+          return await load(week)
+        } catch (caughtError) {
+          warnings.push(`${leagueId} ${label}: ${readError(caughtError)}`)
+          return fallback
+        }
+      }
       const [matchups, transactions] = await Promise.all([
-        sleeperProvider.loadLeagueMatchups(league.league.id, week),
-        sleeperProvider.loadTransactions(league.league.id, week),
+        attempt(
+          'matchups',
+          (loadWeek) => sleeperProvider.loadLeagueMatchups(leagueId, loadWeek),
+          []
+        ),
+        attempt(
+          'transactions',
+          (loadWeek) => sleeperProvider.loadTransactions(leagueId, loadWeek),
+          []
+        ),
       ])
 
-      return {
-        leagueId: league.league.id,
-        weekly: {
-          matchups,
-          transactions,
-          trendingAdds,
-          waiverSignals,
-          week,
-        },
-      }
+      dataByLeagueId.set(leagueId, {
+        matchups,
+        transactions,
+        trendingAdds,
+        waiverSignals,
+        week,
+      })
     })
   )
-
-  leagueResults.forEach((result, index) => {
-    if (result.status === 'fulfilled') {
-      dataByLeagueId.set(result.value.leagueId, result.value.weekly)
-      return
-    }
-
-    warnings.push(
-      `${leagues[index]?.league.id ?? 'League'} weekly data: ${readError(
-        result.reason
-      )}`
-    )
-  })
 
   return {
     dataByLeagueId,

@@ -1,3 +1,4 @@
+import { Children } from 'react'
 import './filmRoom.css'
 import { dashboardModuleLabels } from '../../components/dashboard/dashboardTypes'
 import { ModuleTrimToggle } from '../../components/dashboard/ModuleTrimToggle'
@@ -5,19 +6,23 @@ import { getSleeperPlayerImageUrl } from '../../components/player/playerAssets'
 import { PlayerReferenceTile } from '../../components/player/PlayerReferenceTile'
 import { SlotBadge } from '../../components/player/SlotBadge'
 import {
-  formatDraftValueScore,
-  scoreDraftPlayerValue,
-} from '../../domain/playerValueUtils'
+  buildStartSitSignals,
+  getPlayerOutlook,
+  type PlayerOutlook,
+  type StartSitSignal,
+} from '../../domain/filmRoomInsights'
+import { formatDraftValueScore } from '../../domain/playerValueUtils'
 import {
   getPositionClass,
   getPrimaryPosition,
   isPositionConfiguredForLeague,
 } from '../../domain/positionUtils'
+import { computeReplacementPoints } from '../../domain/replacementLevel'
 import type {
-  LeagueMatchup,
   LeagueSettings,
   NormalizedLeagueData,
   Player,
+  Projection,
   TrendingPlayer,
 } from '../../domain/types'
 import {
@@ -26,10 +31,14 @@ import {
   type WaiverTargetLists,
 } from '../../domain/waiverSignals'
 
+const START_SIT_LIMIT = 6
+
 interface FilmRoomModuleProps {
   data: NormalizedLeagueData
   isMinimized: boolean
   onToggleMinimized: () => void
+  /** Model projections used to value starters and free agents. */
+  projections?: Projection[]
   selectedTeamId: string
 }
 
@@ -38,16 +47,11 @@ interface FreeAgentTarget {
   trend: TrendingPlayer
 }
 
-interface StartSitSignal {
-  label: string
-  player: Player
-  value: number
-}
-
 export function FilmRoomModule({
   data,
   isMinimized,
   onToggleMinimized,
+  projections = [],
   selectedTeamId,
 }: FilmRoomModuleProps) {
   const weekly = data.weekly
@@ -69,7 +73,20 @@ export function FilmRoomModule({
   const opponentTeam = data.teams.find(
     (team) => team.id === opponentMatchup?.teamId
   )
-  const startSitSignals = buildStartSitSignals(selectedMatchup, playersById)
+  const projectionByPlayerId = new Map(
+    projections.map((projection) => [projection.playerId, projection])
+  )
+  const replacementPoints = computeReplacementPoints(
+    data.players,
+    projections,
+    data.league.settings
+  )
+  const startSitSignals = buildStartSitSignals({
+    matchup: selectedMatchup,
+    playersById,
+    projectionByPlayerId,
+    replacementPoints,
+  }).slice(0, START_SIT_LIMIT)
   const waiverTargets = weekly?.waiverSignals
     ? buildWaiverTargets(weekly.waiverSignals, rosteredPlayerIds, (position) =>
         isPositionConfiguredForLeague(position, data.league.settings)
@@ -101,7 +118,7 @@ export function FilmRoomModule({
           <h2>{dashboardModuleLabels.filmRoom}</h2>
         </div>
         <span className="film-room-week">
-          {weekly ? `Week ${weekly.week}` : 'Week TBD'}
+          {weekly?.week ? `Week ${weekly.week}` : 'Week TBD'}
         </span>
       </header>
 
@@ -138,11 +155,17 @@ export function FilmRoomModule({
             {startSitSignals.map((signal) => (
               <FilmRoomPlayerTile
                 key={signal.player.id}
+                meta={startSitMeta(signal)}
+                outlook={signal.outlook}
                 player={signal.player}
-                trailingLabel={signal.label}
-                value={signal.value}
+                trailingLabel={startSitLabel(signal)}
               />
             ))}
+            {startSitSignals.length ? (
+              <p className="film-room-waiver-note">
+                Season-long per-game projections, not this week&apos;s matchup.
+              </p>
+            ) : null}
           </FilmRoomSection>
 
           <FilmRoomSection
@@ -152,9 +175,13 @@ export function FilmRoomModule({
             {freeAgentTargets.map(({ player, trend }) => (
               <FilmRoomPlayerTile
                 key={player.id}
+                outlook={getPlayerOutlook(
+                  player,
+                  projectionByPlayerId,
+                  replacementPoints
+                )}
                 player={player}
                 trailingLabel={`${trend.count.toLocaleString()} adds`}
-                value={scoreDraftPlayerValue(player)}
               />
             ))}
           </FilmRoomSection>
@@ -251,13 +278,15 @@ function FilmRoomSection({
 }
 
 function FilmRoomPlayerTile({
+  meta = [],
+  outlook,
   player,
   trailingLabel,
-  value,
 }: {
+  meta?: string[]
+  outlook?: PlayerOutlook
   player: Player
   trailingLabel: string
-  value: number
 }) {
   const primaryPosition = getPrimaryPosition(player.positions)
 
@@ -273,7 +302,8 @@ function FilmRoomPlayerTile({
       meta={[
         player.team ?? 'FA',
         ...(player.byeWeek ? [`Bye ${player.byeWeek}`] : []),
-        `Value ${formatDraftValueScore(value)}`,
+        ...outlookMeta(player, outlook),
+        ...meta,
       ]}
       playerName={player.fullName}
       trailingLabel={trailingLabel}
@@ -281,34 +311,34 @@ function FilmRoomPlayerTile({
   )
 }
 
-function buildStartSitSignals(
-  matchup: LeagueMatchup | undefined,
-  playersById: Map<string, Player>
-): StartSitSignal[] {
-  if (!matchup) {
-    return []
+/** Projection numbers when the model has them, else the Sleeper search rank. */
+function outlookMeta(player: Player, outlook?: PlayerOutlook): string[] {
+  if (!outlook) {
+    return [
+      player.searchRank ? `Sleeper rank ${player.searchRank}` : 'No projection',
+    ]
   }
 
-  return matchup.starters
-    .flatMap((playerId) => {
-      const player = playersById.get(playerId)
+  return [
+    `${outlook.pointsPerGame.toFixed(1)} proj/g`,
+    ...(outlook.valueOverReplacement === undefined
+      ? []
+      : [`${formatDraftValueScore(outlook.valueOverReplacement)} vs repl.`]),
+  ]
+}
 
-      if (!player) {
-        return []
-      }
+function startSitLabel(signal: StartSitSignal): string {
+  if (signal.swapFor) {
+    return 'Consider swap'
+  }
 
-      const value = scoreDraftPlayerValue(player)
+  return signal.outlook ? 'Start' : 'No projection'
+}
 
-      return [
-        {
-          label: value >= 50 ? 'Strong start' : 'Monitor',
-          player,
-          value,
-        },
-      ]
-    })
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 4)
+function startSitMeta(signal: StartSitSignal): string[] {
+  return signal.swapFor && signal.gap !== undefined
+    ? [`${signal.swapFor.fullName} +${signal.gap.toFixed(1)}/g`]
+    : []
 }
 
 function buildFreeAgentTargets({
@@ -346,5 +376,5 @@ function buildFreeAgentTargets({
 }
 
 function childrenHasItems(children: React.ReactNode): boolean {
-  return Array.isArray(children) ? children.length > 0 : Boolean(children)
+  return Children.toArray(children).length > 0
 }

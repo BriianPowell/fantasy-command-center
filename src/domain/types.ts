@@ -113,7 +113,8 @@ export interface WeeklyLeagueData {
   trendingAdds: TrendingPlayer[]
   /** Weekly usage trends built in CI; absent until the first build publishes. */
   waiverSignals?: WaiverSignals
-  week: number
+  /** NFL week behind matchups; absent when Sleeper's NFL state could not load. */
+  week?: number
 }
 
 export interface DraftPick {
